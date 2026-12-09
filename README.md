@@ -61,4 +61,4 @@ npm run typecheck
 - `docs/` — **start with [docs/README.md](docs/README.md)**: what was built, what was verified, and the decisions behind it
 - `kill-ledger/` — the proof of concept this was ported from, kept as the tests' reference
 
-Datasheets and rules text are powered by [Wahapedia](https://wahapedia.ru/wh40k11ed/the-rules/data-export). Points are read from the [Munitorum Field Manual](https://mfm.warhammer-community.com).
+Datasheets and rules text are powered by [Wahapedia](https://wahapedia.ru/wh40k11ed/the-rules/data-export). Points are read from the [Munitorum Field Manual](https://40k-rules.warhammer-community.com).

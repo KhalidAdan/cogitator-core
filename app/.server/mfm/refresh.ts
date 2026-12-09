@@ -1,8 +1,9 @@
 /**
  * Check the Munitorum Field Manual for new points.
  *
- * Games Workshop publishes points on https://mfm.warhammer-community.com, one
- * page per faction, and updates them without notice (the v1.5 update landed on
+ * Games Workshop publishes points on https://40k-rules.warhammer-community.com
+ * (mfm.warhammer-community.com until December 2026), one page per faction, and
+ * updates them without notice (the v1.5 update landed on
  * the morning of 2 October 2026, two days after Wahapedia's export). This
  * fetches a faction's page, parses it, and stores a new snapshot when the
  * prices have moved.

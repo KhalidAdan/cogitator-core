@@ -2,7 +2,7 @@
 
 Added 2 October 2026, after the v1.5 points update landed that morning and neither Wahapedia nor an older roster knew about it.
 
-- Source: https://mfm.warhammer-community.com, Games Workshop's own points list, one page per faction (30 pages)
+- Source: https://40k-rules.warhammer-community.com ("Warhammer 40,000: Rules, Updates and Points"; mfm.warhammer-community.com until 9 December 2026, which now redirects there), Games Workshop's own points list, one page per faction (30 pages)
 - What it has: unit points by size and tier, wargear costs, enhancement costs, detachment points, force dispositions, and which units a character can join
 - What it doesn't have: profiles, abilities, rules text. Those still come from Wahapedia.
 
@@ -54,6 +54,13 @@ YOUR 3RD + UNIT COSTS        5 models  ▼ (-10) 120 pts   10 models  250 pts
 
 A unit is a name followed by a "YOUR … COST" header. A detachment is a name followed by its detachment points. This means a restyle of the site won't break it, and a reword will: if the parser finds no unit prices it fails with a clear message rather than storing half a faction, and the Database page shows that faction's last check as failed.
 
+A change to how Next.js embeds its data can break it too, and did once. On 9 December 2026 the site moved to 40k-rules.warhammer-community.com with the v1.7 update, on a newer Next.js, and every page failed with "Couldn't find any unit prices". The wording was unchanged; the data around it wasn't, in two ways:
+
+- The route tree under row 0 is laid out differently, and links a route to its child segments with `$Q` (Map) references instead of `$L` ones. The walker now follows every kind of row reference and looks inside every part of Next.js's own structure, keeping to an element's children only once it reaches the page's elements, so a rearrangement of Next.js's keys shouldn't matter again.
+- The page carries a second stream: a byte stream (`1c:R`) whose chunks (`1c:o508,<bytes>`) hold Next.js's prefetch data, itself a whole copy of the page's rows. Binary rows are length-prefixed like text rows, but the reader only knew text rows, so it read their contents as rows and those overwrote the real ones. It now reads the payload as bytes and skips binary rows by their length, as React does.
+
+The v1.5 pages saved in October read identically with the new reader.
+
 ## What is stored
 
 One snapshot per faction per distinct set of prices (`mfm_snapshots`), with the parsed page as a JSON document, and the page itself saved under `data/mfm/<faction>/`. A fetch that finds the same prices stores nothing; it only records that it looked. The last six snapshots per faction are kept.
@@ -65,6 +72,7 @@ Each snapshot records what moved. Against a previous snapshot, that is a real co
 - All 30 faction pages parse (tried once each on 2 October, without storing the other 28). Aeldari v1.5 is 76 units and 15 detachments; Space Marines v1.5 is 87 and 22, with the chapter and sub-faction headings in the right places.
 - *The Burning One and the Exile* (the imported v2, now the only built-in list) and your re-entered Strike Force Cophasta both agree with it on every price.
 - Importing the old Cophasta roster reproduces the finding from that morning: nine units differ, 1,980 points at current prices against 1,990 in the file. "Update points" fixes all nine and leaves the profiles alone.
+- After the December move, the v1.7 Aeldari, Orks and Space Marines pages parse whole (76, 55 and 88 units), and every price they mark as changed equals the v1.5 price plus the change, apart from lines that are new in v1.7.
 - `tests/mfm.test.ts`: 19 tests covering the data reader, the parser, version comparison and list pricing.
 
 ## Limits

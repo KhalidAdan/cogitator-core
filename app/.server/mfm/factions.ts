@@ -1,9 +1,10 @@
 /** The Field Manual's faction pages, and which one a list's faction belongs to. */
 import { norm } from "~/domain/text"
 
-export const MFM_BASE_URL = "https://mfm.warhammer-community.com/en"
+/** Moved from mfm.warhammer-community.com, which now redirects here, on 9 December 2026. */
+export const MFM_BASE_URL = "https://40k-rules.warhammer-community.com/en"
 
-/** Page slugs, as linked from the Field Manual's index (read 2 October 2026). */
+/** Page slugs, as linked from the Field Manual's index (read 2 October 2026; the same at the new address on 9 December). */
 export const MFM_SLUGS = [
   "adepta-sororitas",
   "adeptus-custodes",

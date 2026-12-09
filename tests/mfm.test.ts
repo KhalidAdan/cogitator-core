@@ -57,6 +57,38 @@ describe("reading a page's embedded data", () => {
   it("gives nothing for a page with no payload", () => {
     expect(pageTokens("<html><body>hello</body></html>")).toEqual([])
   })
+
+  // The layout Next.js switched to when the Field Manual moved on 9 December 2026.
+  const chunk = (bytes: string) => `1c:o${new TextEncoder().encode(bytes).length.toString(16)},${bytes}`
+  const nextPayload = [
+    `1:"$Sreact.fragment"`,
+    `1c:R`,
+    // the route tree: the layout under t.t.d.r, its child segments behind a Map reference
+    `0:{"P":null,"c":["","en"],"t":{"t":{"s":"","d":{"r":["$","$1","c",{"children":["$","header",null,{"children":"MENU"}]}],"p":false},"c":"$Q6"}},"p":"$1c"}`,
+    `6:[["children",{"s":"__PAGE__","d":{"r":["$","main",null,{"children":[["$","h1",null,{"children":"AELDARI"}],"$L4"]}],"p":false}}]]`,
+    `4:["$","span",null,{"children":"60 pts"}]`,
+    // a byte stream whose chunks carry another copy of the rows, under the same ids, as Next.js's prefetch data does
+    chunk(`1:"Kor’sar"\n4:["$","span",null,{"children":"WRONG"}]\n`) + chunk(`\n0:{"t":"WRONG"}\n`) + `1c:C`
+  ].join("\n") + "\n"
+
+  it("follows the route tree into its segments, whatever references link them", () => {
+    expect(pageTokens(page(nextPayload))).toEqual(["en", "MENU", "children", "__PAGE__", "AELDARI", "60 pts"])
+  })
+
+  it("skips binary rows by their length, so what they carry isn't taken for rows", () => {
+    const rows = flightRows(nextPayload)
+    expect(rows.get("4")).toEqual(["$", "span", null, { children: "60 pts" }])
+    expect([...rows.keys()].sort()).toEqual(["0", "1", "4", "6"])
+  })
+
+  it("reads a chunk sent in base64, as Next.js sends bytes that aren't UTF-8", () => {
+    // row 4 and everything after it arrive in base64
+    const cut = nextPayload.indexOf("\n4:") + 1
+    const html = `<script>self.__next_f.push([1,${JSON.stringify(nextPayload.slice(0, cut))}])</script>` +
+      `<script>self.__next_f.push([3,${JSON.stringify(Buffer.from(nextPayload.slice(cut)).toString("base64"))}])</script>`
+    expect(flightRows(flightPayload(html)).get("4")).toEqual(["$", "span", null, { children: "60 pts" }])
+    expect(pageTokens(html)).toEqual(pageTokens(page(nextPayload)))
+  })
 })
 
 describe("parsing the Field Manual's text", () => {
