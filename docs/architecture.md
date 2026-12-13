@@ -30,7 +30,7 @@ app/
     updates.ts         one "check for updates" over both sources, and whether they agree
     db/                migrations; the Durable Object's SQLite (DurableDb.ts) and node:sqlite for tests (Db.ts)
     repos/             Lists, Rules, Targets, Settings, Imports: one Effect service each
-    seed/              first-run data: the POC's library, lists and targets, plus rules translated since (library.ts)
+    seed/              first-run data: the POC's library and targets, plus rules translated since (library.ts); no lists
     importer/          roster (.ros/.rosz) and text-export parser, and the context it reads them with (library, wargear swaps, twin weapons, enhancement weapons)
     wahapedia/         the data export: tables, csv, remote (read from wahapedia.ru), Snapshots, diff, queries, check, sync, swaps (which weapon an option replaces), twins (weapons both ranged and melee under one name), enhancement-weapons (the weapons enhancements give, which the export leaves out)
     mfm/               points from the Munitorum Field Manual: flight, parse, store, refresh, factions
@@ -137,7 +137,7 @@ SQLite: the Durable Object's own storage on Cloudflare, and an in-memory `node:s
 | `list_units` | one row per unit: the current document and the as-imported one (`base`), plus `datasheet_id` once matched |
 | `rules` | the rules library: the rule document, review status, faction, notes, the seeded original, and the linked official text with its hash |
 | `targets` | the benchmark defenders |
-| `settings` | key/value: last list opened, seed version |
+| `settings` | key/value: seed version, the last check for updates |
 | `pending_imports` | uploaded rosters awaiting review |
 | `user`, `session`, `account`, `verification` | better-auth's accounts and sessions |
 | `jwks`, `oauth*` (7 tables) | better-auth's OAuth server for MCP clients: signing keys, clients, resources, tokens, consents |
@@ -162,7 +162,7 @@ The `wh_*` tables, the loader and the change report are all generated from one r
 | `fx.test.ts` | the effect vocabulary's words and help, and how clauses from the bar, rules and core abilities combine |
 | `domain.test.ts` | option intents, the matrix and findings (including the handoff's headline numbers), keywords, effect descriptions |
 | `clear.test.ts` | the clear matrix: small cases by hand, against the matrix's averages, and against a simulation |
-| `db.test.ts` | migrations, seed (and upgrading an older database's built-in lists), repositories, typed errors |
+| `db.test.ts` | migrations, seed (and upgrading an older database, which drops the lists that used to ship), repositories, typed errors |
 | `mfm.test.ts` | the Field Manual reader and parser, version comparison, and pricing lists from it (against the saved pages when present) |
 | `wahapedia.test.ts` | the CSV dialect, the change report, points tiers; and against the real export: loading, diffing, datasheet queries, the list check, rule linking |
 

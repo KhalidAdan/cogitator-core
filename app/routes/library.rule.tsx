@@ -47,7 +47,7 @@ export async function action({ request, params, context }: Route.ActionArgs) {
     await run(Effect.gen(function*() {
       const rules = yield* Rules
       const entry = yield* rules.get(id)
-      // seeded rules are referenced by the built-in lists
+      // a seeded rule can be put back to its seeded version, not deleted
       if (!entry.seeded) yield* rules.remove(id)
     }))
     return redirect("/library")

@@ -1,23 +1,25 @@
 /**
- * First-run data: the POC's rules library, benchmark targets and the built-in
- * Aeldari list (see scripts/poc-export.mjs for where the JSON comes from).
+ * First-run data: the POC's rules library and benchmark targets (see
+ * scripts/poc-export.mjs for where the JSON comes from). No lists: every list
+ * is someone's import.
  *
- * Seeding only ever adds what is missing. Rules you have edited, lists you
- * have changed and targets you have tuned are left alone; bump `VERSION` when
- * the seed file gains entries that existing databases should pick up.
+ * Seeding only adds what is missing (and drops the lists that used to ship
+ * with the app). Rules you have edited, lists you have imported and targets you
+ * have tuned are left alone; bump `VERSION` when the seed file gains entries
+ * that existing databases should pick up.
  */
 import { Effect, Layer, Option, Schema } from "effect"
-import { Group, ListMeta, Opts, Rule, RuleStatus, Target, Unit } from "~/domain/schema"
+import { Rule, RuleStatus, Target, Unit } from "~/domain/schema"
 import { norm } from "~/domain/text"
 import { detachmentGrants } from "../importer/roster"
 import { Lists } from "../repos/Lists"
 import { Rules } from "../repos/Rules"
-import { ACTIVE_LIST, SEED_VERSION, Settings } from "../repos/Settings"
+import { SEED_VERSION, Settings } from "../repos/Settings"
 import { Targets } from "../repos/Targets"
 import { LIBRARY_RULES } from "./library"
 import raw from "./poc-seed.json"
 
-const VERSION = 13
+const VERSION = 14
 
 /**
  * Benchmark targets added after the Culling Cogitator's 19, which the calibration is measured against. Each goes into
@@ -84,27 +86,16 @@ export const ADDED_DETACHMENTS: ReadonlyArray<{ readonly since: number; readonly
   { since: 13, detachments: ["green tide", "kult of speed", "brute bosses"] }
 ]
 
-/** Built-in lists that used to be seeded and are removed from existing databases on upgrade. */
-const RETIRED_LISTS = ["builtin-cophasta", "builtin-burning-v1"]
-
-/** Built-in lists seeded under another name before: renamed on upgrade, unless you have renamed them yourself. */
-const FORMER_NAMES: Record<string, string> = { "builtin-burning-v2": "The Burning One and the Exile v2" }
+/** Lists that used to ship with the app and are removed from existing databases on upgrade. */
+const RETIRED_LISTS = ["builtin-cophasta", "builtin-burning-v1", "builtin-burning-v2"]
 
 const SeedFile = Schema.Struct({
   rules: Schema.Record(Schema.String, Rule),
   ruleStatus: Schema.Record(Schema.String, RuleStatus),
   ruleFaction: Schema.Record(Schema.String, Schema.String),
   targets: Schema.Array(Target),
-  opts: Opts,
-  lists: Schema.Array(Schema.Struct({
-    id: Schema.String,
-    meta: ListMeta,
-    groups: Schema.Record(Schema.String, Group),
-    armyRules: Schema.Array(Schema.String),
-    rules: Schema.Record(Schema.String, Rule),
-    units: Schema.Array(Unit)
-  })),
-  defaultListId: Schema.String,
+  /** Prince Yriel, for the live calibration check in every list's footer. */
+  calibrationUnit: Unit,
   factionArmyRules: Schema.Record(Schema.String, Schema.Array(Schema.String)),
   detachmentRules: Schema.Record(Schema.String, Schema.Array(Schema.String)),
   detachmentUnitGrants: Schema.Record(
@@ -140,13 +131,8 @@ export const seed = Effect.gen(function*() {
     const target = seedData.targets.find((t) => t.id === a.id)
     if (target && Number(current) < a.since && !(yield* targets.has(a.id))) yield* targets.insertAfter(target, a.after)
   }
-  for (const l of seedData.lists) {
-    if (!(yield* lists.exists(l.id))) {
-      yield* lists.create({ ...l, builtin: true, opts: seedData.opts })
-      continue
-    }
-    const former = FORMER_NAMES[l.id]
-    if (former && (yield* lists.get(l.id).pipe(Effect.orDie)).meta.name === former) yield* lists.rename(l.id, l.meta.name)
+  for (const id of RETIRED_LISTS) {
+    if (yield* lists.exists(id)) yield* lists.remove(id)
   }
   for (const review of RULE_REVIEWS) {
     if (Number(current) >= review.since) continue
@@ -163,13 +149,8 @@ export const seed = Effect.gen(function*() {
       if (army.length) yield* lists.addRules(list.id, army, detachmentGrants(list.units, army, seedData.detachmentUnitGrants))
     }
   }
-  for (const id of RETIRED_LISTS) {
-    if (yield* lists.exists(id)) yield* lists.remove(id)
-  }
-  const active = Option.getOrUndefined(yield* settings.get(ACTIVE_LIST))
-  if (!active || RETIRED_LISTS.includes(active)) yield* settings.set(ACTIVE_LIST, seedData.defaultListId)
   yield* settings.set(SEED_VERSION, String(VERSION))
-  yield* Effect.logInfo(`Seeded the database: ${added} new rules, ${updated} updated, ${seedData.targets.length} targets, ${seedData.lists.length} built-in ${seedData.lists.length === 1 ? "list" : "lists"}`)
+  yield* Effect.logInfo(`Seeded the database: ${added} new rules, ${updated} updated, ${seedData.targets.length} targets`)
 }).pipe(Effect.withSpan("seed"))
 
 export const SeedLive = Layer.effectDiscard(seed)

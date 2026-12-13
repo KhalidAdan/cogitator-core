@@ -21,6 +21,7 @@ import { Settings, UPDATES_CHECKED_AT } from "~/.server/repos/Settings"
 import { appLayer, executeSql, installRuntime, run } from "~/.server/runtime"
 import { seedData } from "~/.server/seed/Seed"
 import { serveApp } from "~/.server/serve"
+import { BURNING_V2, pocBurningV2 } from "./helpers/poc"
 
 const SITE = "http://localhost:5173"
 const URL_ = `${SITE}${MCP_PATH}`
@@ -152,6 +153,8 @@ beforeAll(async () => {
     })
   guard = await run(lords("someone"))
   samsList = await run(lords(samId, "Sam's Guard"))
+  // the list the handoff's headline numbers are for, the owner's
+  await run(Effect.flatMap(Lists, (l) => l.create({ ...pocBurningV2(), ownerId: khalidId })))
   sam = await oauthSignIn(FRIEND)
   khalid = await oauthSignIn(OWNER)
   client = await connect(sam.token)
@@ -266,9 +269,9 @@ describe("the MCP endpoint", () => {
     expect(tools.every((t) => t.annotations?.readOnlyHint === true)).toBe(true)
   })
 
-  it("lists the built-in lists and the caller's own", async () => {
+  it("lists the caller's own lists, and nobody else's", async () => {
     const r = await call("list_lists")
-    expect(r.structuredContent.lists.map((l: any) => l.id)).toEqual([seedData.defaultListId, samsList])
+    expect(r.structuredContent.lists.map((l: any) => l.id)).toEqual([samsList])
     expect(r.content[0].text).toMatch(/Sam's lists:\n- .*Sam's Guard/)
     expect(r.structuredContent.lists.map((l: any) => l.id)).not.toContain(guard)
   })
@@ -284,7 +287,7 @@ describe("the MCP endpoint", () => {
   })
 
   it("scores the matrix as the page does", async () => {
-    const r = await call("score_list", { list: seedData.defaultListId, saved: false })
+    const r = await call("score_list", { list: BURNING_V2, saved: false })
     const yv = r.structuredContent.rows.find((x: any) => x.unit === "grp-D")
     // the handoff's headline row for Yriel + Voidscarred
     expect(["terminators", "intercessors", "canoptek-wraiths", "ctan"].map((t) => Math.round(yv.returns[t]))).toEqual([107, 104, 64, 55])
@@ -292,8 +295,8 @@ describe("the MCP endpoint", () => {
   })
 
   it("applies modifiers and Orders the way the modifier bar does, and saves nothing", async () => {
-    const base = await call("score_list", { list: seedData.defaultListId, saved: false, targets: ["terminators"] })
-    const killers = await call("score_list", { list: seedData.defaultListId, saved: false, targets: ["Terminators"], modifiers: [{ unit: "Yriel + Voidscarred", d: 1 }] })
+    const base = await call("score_list", { list: BURNING_V2, saved: false, targets: ["terminators"] })
+    const killers = await call("score_list", { list: BURNING_V2, saved: false, targets: ["Terminators"], modifiers: [{ unit: "Yriel + Voidscarred", d: 1 }] })
     const row = (r: Text) => r.structuredContent.rows.find((x: any) => x.unit === "grp-D").returns.terminators
     expect(row(killers)).toBeGreaterThan(row(base))
     expect(killers.content[0].text).toMatch(/Yriel \+ Voidscarred: \{"d":1\}/)
@@ -302,12 +305,12 @@ describe("the MCP endpoint", () => {
     const gun = (r: Text) => r.structuredContent.weapons.find((w: any) => w.name === "Hot-shot lasgun")
     expect(gun(aim).hitChance).toBeGreaterThan(gun(plain).hitChance)
     expect(gun(aim).notes).toContain("Take Aim!")
-    const again = await call("score_list", { list: seedData.defaultListId, saved: false, targets: ["terminators"] })
+    const again = await call("score_list", { list: BURNING_V2, saved: false, targets: ["terminators"] })
     expect(row(again)).toBe(row(base))
   })
 
   it("explains a matchup weapon by weapon", async () => {
-    const r = await call("explain_matchup", { list: seedData.defaultListId, unit: "grp-D", target: "terminators", saved: false })
+    const r = await call("explain_matchup", { list: BURNING_V2, unit: "grp-D", target: "terminators", saved: false })
     expect(r.structuredContent.weapons.length).toBeGreaterThan(1)
     expect(Math.round(r.structuredContent.returnPct)).toBe(107)
     expect(r.content[0].text).toMatch(/Rules in play: .*Piratical Hero/)

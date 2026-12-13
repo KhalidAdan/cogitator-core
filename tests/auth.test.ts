@@ -20,7 +20,7 @@ import {
   signOut
 } from "~/.server/auth/auth"
 import { layerAt } from "~/.server/db/Db"
-import { canEditList, isOwner, listedFor, type Viewer } from "~/viewer"
+import { canEditList, isOwner, type Viewer } from "~/viewer"
 
 const owner: Viewer = { id: "o", name: "Khalid", email: "k@example.com", role: "owner" }
 const friend: Viewer = { id: "f", name: "Sam", email: "s@example.com", role: "friend" }
@@ -30,21 +30,12 @@ describe("who may change what", () => {
     expect(canEditList(friend, { ownerId: "f" })).toBe(true)
     expect(canEditList(friend, { ownerId: "o" })).toBe(false)
     expect(canEditList(owner, { ownerId: "f" })).toBe(false)
-    // the built-in list and lists from before accounts
+    // a list from before accounts
     expect(canEditList(owner, { ownerId: null })).toBe(true)
     expect(canEditList(friend, { ownerId: null })).toBe(false)
     expect(canEditList(null, { ownerId: null })).toBe(false)
     expect(isOwner(owner)).toBe(true)
     expect(isOwner(friend)).toBe(false)
-  })
-
-  it("everyone's Lists page shows the built-in list; a signed-in one adds their own", () => {
-    const builtin = { ownerId: null, builtin: true }
-    const mine = { ownerId: "f", builtin: false }
-    const legacy = { ownerId: null, builtin: false }
-    expect([builtin, mine, legacy].filter((l) => listedFor(null, l))).toEqual([builtin])
-    expect([builtin, mine, legacy].filter((l) => listedFor(friend, l))).toEqual([builtin, mine])
-    expect([builtin, mine, legacy].filter((l) => listedFor(owner, l))).toEqual([builtin, legacy])
   })
 })
 

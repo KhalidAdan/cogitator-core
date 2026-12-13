@@ -305,7 +305,6 @@ export type ListMeta = typeof ListMeta.Type
 /** An army list as the app works with it. */
 export const ArmyList = Schema.Struct({
   id: Schema.String,
-  builtin: Schema.Boolean,
   meta: ListMeta,
   groups: Schema.Record(Schema.String, Group),
   armyRules: Schema.Array(Schema.String),
@@ -313,7 +312,7 @@ export const ArmyList = Schema.Struct({
   rules: Schema.Record(Schema.String, Rule),
   units: Schema.Array(Unit),
   opts: Opts,
-  /** The account that owns the list; none for the built-in list and lists from before accounts (the site owner's). */
+  /** The account that owns the list; none for lists from before accounts (the site owner's). */
   ownerId: NullishString
 })
 export type ArmyList = typeof ArmyList.Type

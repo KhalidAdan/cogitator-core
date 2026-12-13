@@ -1,4 +1,4 @@
-/** A small key/value store for app-wide state (the list last opened, the seed version…). */
+/** A small key/value store for app-wide state (the seed version, the last check for updates…). */
 import { Context, Effect, Layer, Option } from "effect"
 import { SqlClient } from "effect/sql"
 
@@ -28,7 +28,6 @@ export class Settings extends Context.Service<Settings, {
   )
 }
 
-export const ACTIVE_LIST = "active_list"
 export const SEED_VERSION = "seed_version"
 /** When the app last looked for updates, and how the Wahapedia half of that went (JSON). */
 export const UPDATES_CHECKED_AT = "updates_checked_at"

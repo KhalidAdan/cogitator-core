@@ -4,7 +4,7 @@
 //
 // Reads kill-ledger/src/{data,extra_lists}.js and writes app/.server/seed/poc-seed.json.
 // The output is checked in; this script is kept so the provenance of every seeded
-// rule, list and target is reproducible. The only edits made on the way through
+// rule and target is reproducible. The only edits made on the way through
 // are the ones described in docs/decisions.md (rules as data, marks as data).
 import { readFileSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"
@@ -15,7 +15,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "..")
 const src = ["data.js", "extra_lists.js"].map((f) => readFileSync(join(root, "kill-ledger/src", f), "utf8")).join("\n")
 const poc = vm.runInNewContext(
   src +
-    ";({BASE_RULES, DEFAULT_UNITS, DEFAULT_TARGETS, DEFAULT_OPTS, BUILTIN_META, BUILTIN_GROUPS, BUILTIN_ARMY_RULES, ARMY_RULE_SCOPE, EXTRA_BUILTIN_LISTS, FACTION_ARMY_RULES, DETACHMENT_RULES, DETACHMENT_UNIT_GRANTS, COGITATOR_RULES_OFF})",
+    ";({BASE_RULES, DEFAULT_TARGETS, ARMY_RULE_SCOPE, EXTRA_BUILTIN_LISTS, FACTION_ARMY_RULES, DETACHMENT_RULES, DETACHMENT_UNIT_GRANTS, COGITATOR_RULES_OFF})",
   { module: undefined }
 )
 const clone = (o) => JSON.parse(JSON.stringify(o))
@@ -71,27 +71,11 @@ for (const [id, r0] of Object.entries(clone(poc.BASE_RULES))) {
   status[id] = UNVERIFIED.has(id) ? "draft" : r.dmg ? "verified" : "note"
 }
 
-// ---- options ----
-const { phase, combine, enh, cap, mods: _mods, ...flags } = clone(poc.DEFAULT_OPTS)
-const opts = { phase, combine, enh, cap, flags, off: {}, mods: {} }
-
-// ---- lists ----
-const fixRule = (r) => {
-  const out = { ...r }
-  if (out.scope == null) delete out.scope
-  return out
-}
-// One built-in list: the POC's imported v2 of The Burning One and the Exile, under the list's own name.
-// Its id keeps the "-v2" so that existing databases, links and settings still find it. The POC's
-// hand-built v1 and Strike Force Cophasta are no longer shipped (decisions D-27, D-35); the tests still
-// check the engine and importer against both, reading them straight from the POC.
-const lists = poc.EXTRA_BUILTIN_LISTS.filter((L) => L.id === "builtin-burning-v2").map((L) => ({
-  ...L,
-  meta: { ...L.meta, name: "The Burning One and the Exile" }
-})).map((L) => ({
-  ...clone(L),
-  rules: Object.fromEntries(Object.entries(clone(L.rules)).map(([k, v]) => [k, fixRule(v)]))
-}))
+// ---- the calibration unit ----
+// No lists are shipped (decisions D-27, D-35, D-64); the tests check the engine and importer against the
+// POC's, reading them straight from kill-ledger. The app keeps one datasheet of them, Prince Yriel as the
+// POC imported him, for the live calibration check in every list's footer.
+const calibrationUnit = clone(poc.EXTRA_BUILTIN_LISTS.find((L) => L.id === "builtin-burning-v2").units.find((u) => u.id === "prince-yriel"))
 
 const seed = {
   generatedFrom: "kill-ledger/src/data.js + extra_lists.js",
@@ -99,9 +83,7 @@ const seed = {
   ruleStatus: status,
   ruleFaction: faction,
   targets: clone(poc.DEFAULT_TARGETS),
-  opts,
-  lists,
-  defaultListId: "builtin-burning-v2",
+  calibrationUnit,
   // lookups the roster importer needs
   factionArmyRules: clone(poc.FACTION_ARMY_RULES),
   detachmentRules: clone(poc.DETACHMENT_RULES),
@@ -110,4 +92,4 @@ const seed = {
 }
 const out = join(root, "app/.server/seed/poc-seed.json")
 writeFileSync(out, JSON.stringify(seed, null, 1) + "\n")
-console.log(`wrote ${out}: ${Object.keys(rules).length} rules, ${seed.targets.length} targets, ${lists.length} lists`)
+console.log(`wrote ${out}: ${Object.keys(rules).length} rules, ${seed.targets.length} targets`)

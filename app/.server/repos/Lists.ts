@@ -15,7 +15,6 @@ export class ListNotFound extends Schema.TaggedError<ListNotFound>()("ListNotFou
 export class ListSummary extends Schema.Class<ListSummary>("ListSummary")({
   id: Schema.String,
   name: Schema.String,
-  builtin: Schema.Boolean,
   /** On the table: an attached unit counts once. */
   units: Schema.Number,
   /** As the roster counts them, a leader apart from the unit it joins. */
@@ -25,10 +24,9 @@ export class ListSummary extends Schema.Class<ListSummary>("ListSummary")({
   ownerId: Schema.NullOr(Schema.String)
 }) {}
 
-/** What the importer (or the seed) hands over to be stored. */
+/** What the importer hands over to be stored. */
 export interface NewList {
   readonly id?: string
-  readonly builtin?: boolean
   readonly meta: ListMeta
   readonly groups: Readonly<Record<string, Group>>
   readonly armyRules: ReadonlyArray<string>
@@ -38,14 +36,13 @@ export interface NewList {
   readonly rosterXml?: string | null
   readonly textExport?: string | null
   readonly gameSystem?: string | null
-  /** The account importing it; none for the built-in list. */
+  /** The account importing it. */
   readonly ownerId?: string | null
 }
 
 const json = <S extends Schema.Constraint>(schema: S) => Schema.fromJsonString(schema)
 const ListRow = Schema.Struct({
   id: Schema.String,
-  builtin: Schema.Number,
   meta: json(ListMeta),
   groups: json(Schema.Record(Schema.String, Group)),
   army_rules: json(Schema.Array(Schema.String)),
@@ -57,7 +54,6 @@ const UnitRow = Schema.Struct({ data: json(Unit) })
 const SummaryRow = Schema.Struct({
   id: Schema.String,
   name: Schema.String,
-  builtin: Schema.Number,
   meta: json(ListMeta),
   units: Schema.Number,
   datasheets: Schema.Number,
@@ -108,7 +104,7 @@ export class Lists extends Context.Service<Lists, {
       const findList = SqlSchema.findOneOption({
         Request: Schema.String,
         Result: ListRow,
-        execute: (id) => sql`SELECT id, builtin, meta, groups, army_rules, rules, opts, owner_id FROM lists WHERE id = ${id}`
+        execute: (id) => sql`SELECT id, meta, groups, army_rules, rules, opts, owner_id FROM lists WHERE id = ${id}`
       })
       const findUnits = SqlSchema.findAll({
         Request: Schema.String,
@@ -120,13 +116,13 @@ export class Lists extends Context.Service<Lists, {
         Result: SummaryRow,
         execute: () =>
           sql`
-            SELECT l.id, l.name, l.builtin, l.meta, l.owner_id,
+            SELECT l.id, l.name, l.meta, l.owner_id,
                    COUNT(DISTINCT COALESCE('grp:' || NULLIF(json_extract(u.data, '$.grp'), ''), u.unit_id)) AS units,
                    COUNT(u.unit_id) AS datasheets,
                    COALESCE(SUM(json_extract(u.data, '$.pts')), 0) AS pts
             FROM lists l LEFT JOIN list_units u ON u.list_id = l.id
             GROUP BY l.id
-            ORDER BY l.builtin DESC, l.position, l.created_at
+            ORDER BY l.position, l.created_at
           `
       })
 
@@ -136,7 +132,6 @@ export class Lists extends Context.Service<Lists, {
             new ListSummary({
               id: r.id,
               name: r.name,
-              builtin: r.builtin !== 0,
               units: r.units,
               datasheets: r.datasheets,
               pts: r.pts,
@@ -156,7 +151,6 @@ export class Lists extends Context.Service<Lists, {
         const l = row.value
         return {
           id: l.id,
-          builtin: l.builtin !== 0,
           meta: l.meta,
           groups: l.groups,
           armyRules: l.army_rules,
@@ -198,8 +192,8 @@ export class Lists extends Context.Service<Lists, {
           yield* sql`DELETE FROM lists WHERE id = ${id}`
           const position = yield* sql<{ n: number }>`SELECT COALESCE(MAX(position), 0) + 1 AS n FROM lists`
           yield* sql`
-            INSERT INTO lists (id, name, builtin, position, meta, groups, army_rules, rules, opts, roster_xml, text_export, game_system, owner_id, created_at, updated_at)
-            VALUES (${id}, ${list.meta.name}, ${list.builtin ? 1 : 0}, ${position[0].n}, ${encMeta(list.meta)},
+            INSERT INTO lists (id, name, position, meta, groups, army_rules, rules, opts, roster_xml, text_export, game_system, owner_id, created_at, updated_at)
+            VALUES (${id}, ${list.meta.name}, ${position[0].n}, ${encMeta(list.meta)},
                     ${encGroups(list.groups)}, ${JSON.stringify(list.armyRules)}, ${encRules(list.rules)},
                     ${encOpts(list.opts ?? defaultOpts())}, ${list.rosterXml ?? null}, ${list.textExport ?? null},
                     ${list.gameSystem ?? null}, ${list.ownerId ?? null}, ${ts}, ${ts})

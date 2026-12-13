@@ -10,23 +10,27 @@ import { layerAt } from "~/.server/db/Db"
 import { saveRule } from "~/.server/library"
 import { ListNotFound, Lists } from "~/.server/repos/Lists"
 import { Rules } from "~/.server/repos/Rules"
-import { ACTIVE_LIST, SEED_VERSION, Settings } from "~/.server/repos/Settings"
+import { SEED_VERSION, Settings } from "~/.server/repos/Settings"
 import { Targets } from "~/.server/repos/Targets"
 import { LIBRARY_RULES } from "~/.server/seed/library"
 import { ADDED_TARGETS, RULE_REVIEWS, seed, seedData } from "~/.server/seed/Seed"
+import { BURNING_V1, BURNING_V2, COPHASTA, pocBurningV2 } from "./helpers/poc"
 
 const Repos = Layer.mergeAll(Lists.layer, Rules.layer, Targets.layer, Settings.layer)
-const TestLayer = Layer.effectDiscard(seed).pipe(Layer.provideMerge(Repos), Layer.provideMerge(layerAt(":memory:")))
+/** The reference list, as if someone had imported it. */
+const addReference = Effect.flatMap(Lists, (lists) => lists.create(pocBurningV2()))
+const TestLayer = Layer.effectDiscard(Effect.andThen(seed, addReference)).pipe(Layer.provideMerge(Repos), Layer.provideMerge(layerAt(":memory:")))
 /** An empty database, for setting up what an older version left behind before seeding. */
 const Unseeded = Repos.pipe(Layer.provideMerge(layerAt(":memory:")))
 
 describe("database", () => {
-  it.effect("seeds the library, targets and built-in lists, once", () =>
+  it.effect("seeds the library and targets, and no lists, once", () =>
     Effect.gen(function*() {
       const lists = yield* Lists
       const rules = yield* Rules
       const targets = yield* Targets
-      expect((yield* lists.all).map((l) => [l.id, l.name])).toEqual([["builtin-burning-v2", "The Burning One and the Exile"]])
+      yield* seed
+      expect(yield* lists.all).toEqual([])
       // the POC's library plus the rules translated since (seed/library.ts)
       expect(Object.keys(yield* rules.book)).toHaveLength(Object.keys(seedData.rules).length + LIBRARY_RULES.length)
       expect((yield* rules.get("despoilers")).status).toBe("draft")
@@ -34,10 +38,16 @@ describe("database", () => {
       const set = (yield* targets.all).map((t) => t.id)
       expect(set).toHaveLength(20)
       expect(set.slice(set.indexOf("terminators"), set.indexOf("terminators") + 2)).toEqual(["terminators", "assault-terminators"])
-      // running the seed again adds nothing
+      // running the seed again adds nothing, and leaves the lists people have imported
+      yield* addReference
       yield* seed
-      expect(yield* lists.all).toHaveLength(1)
-      const summary = (yield* lists.all).find((l) => l.id === "builtin-burning-v2")!
+      expect((yield* targets.all).map((t) => t.id)).toEqual(set)
+      expect((yield* lists.all).map((l) => [l.id, l.name])).toEqual([[BURNING_V2, "The Burning One and the Exile"]])
+    }).pipe(Effect.provide(Unseeded)))
+
+  it.effect("counts a list's points, datasheets and units on the table", () =>
+    Effect.gen(function*() {
+      const [summary] = yield* (yield* Lists).all
       expect(summary.pts).toBe(2000)
       // 20 datasheets, 16 units on the table once the four leaders join their units
       expect([summary.units, summary.datasheets]).toEqual([16, 20])
@@ -45,7 +55,7 @@ describe("database", () => {
 
   it.effect("round-trips a list through SQLite without changing the maths", () =>
     Effect.gen(function*() {
-      const list = yield* (yield* Lists).get("builtin-burning-v2")
+      const list = yield* (yield* Lists).get(BURNING_V2)
       const book = yield* (yield* Rules).book
       const targets = yield* (yield* Targets).all
       const yriel = { ...list.units.find((u) => u.id === "prince-yriel")!, pts: 95 }
@@ -57,7 +67,7 @@ describe("database", () => {
   it.effect("stores options and unit edits, and resets them", () =>
     Effect.gen(function*() {
       const lists = yield* Lists
-      const id = "builtin-burning-v2"
+      const id = BURNING_V2
       const before = yield* lists.get(id)
       yield* lists.setOpts(id, { ...before.opts, phase: "melee", flags: { charged: false, riven: true } })
       const fuegan = before.units.find((u) => u.id === "fuegan")!
@@ -73,29 +83,18 @@ describe("database", () => {
       expect(after.opts.phase).toBe("all")
     }).pipe(Effect.provide(TestLayer)))
 
-  it.effect("upgrading retires v1, renames v2 and moves you off a list that is gone", () =>
+  it.effect("upgrading drops the lists that used to ship with the app, and no others", () =>
     Effect.gen(function*() {
       const lists = yield* Lists
-      const settings = yield* Settings
-      // a database as seed version 3 left it: both Aeldari lists, v1 open
-      const [v2] = seedData.lists
-      yield* lists.create({ ...v2, id: "builtin-burning-v1", builtin: true, meta: { ...v2.meta, name: "The Burning One and the Exile" } })
-      yield* lists.create({ ...v2, builtin: true, meta: { ...v2.meta, name: "The Burning One and the Exile v2" } })
-      yield* settings.set(SEED_VERSION, "3")
-      yield* settings.set(ACTIVE_LIST, "builtin-burning-v1")
+      // a database from before version 14: every list the app has ever shipped, the last one renamed, and an import
+      const list = pocBurningV2()
+      for (const id of [COPHASTA, BURNING_V1]) yield* lists.create({ ...list, id })
+      yield* lists.create({ ...list, meta: { ...list.meta, name: "Yriel’s Raiders" } })
+      const imported = yield* lists.create({ ...list, id: undefined, ownerId: "someone" })
+      yield* (yield* Settings).set(SEED_VERSION, "13")
       yield* seed
-      expect((yield* lists.all).map((l) => [l.id, l.name])).toEqual([["builtin-burning-v2", "The Burning One and the Exile"]])
-      expect(Option.getOrUndefined(yield* settings.get(ACTIVE_LIST))).toBe("builtin-burning-v2")
-    }).pipe(Effect.provide(Unseeded)))
-
-  it.effect("leaves a built-in list you renamed yourself alone", () =>
-    Effect.gen(function*() {
-      const lists = yield* Lists
-      const settings = yield* Settings
-      yield* lists.create({ ...seedData.lists[0], builtin: true, meta: { ...seedData.lists[0].meta, name: "Yriel’s Raiders" } })
-      yield* settings.set(SEED_VERSION, "3")
-      yield* seed
-      expect((yield* lists.all).map((l) => l.name)).toEqual(["Yriel’s Raiders"])
+      expect((yield* lists.all).map((l) => l.id)).toEqual([imported])
+      expect((yield* lists.get(imported)).units).toHaveLength(20)
     }).pipe(Effect.provide(Unseeded)))
 
   it.effect("fails with a typed error for a list that isn’t there", () =>

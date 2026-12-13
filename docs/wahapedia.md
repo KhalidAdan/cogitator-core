@@ -83,7 +83,7 @@ Some datasheets also have per-weapon costs (`per Multi-melta`, `+ 1 Invader ATV`
 
 ### The Aeldari list agrees with the database
 
-*The Burning One and the Exile* (the imported v2, now the only built-in list), checked against the snapshot:
+*The Burning One and the Exile* (the imported v2, the built-in list until D-64), checked against the snapshot:
 
 - All 20 units resolve to a datasheet.
 - **Every weapon profile matches**: attacks, skill, strength, AP, damage and abilities, for every weapon in the list.

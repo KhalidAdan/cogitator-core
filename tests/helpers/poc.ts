@@ -36,7 +36,7 @@ export function loadPoc(): Poc {
 /** This app's options, flattened into the shape the POC engine expects. */
 export const toPocOpts = (o: Opts) => ({ phase: o.phase, combine: o.combine, enh: o.enh, cap: o.cap, ...o.flags, off: o.off, mods: o.mods })
 
-/** The POC's lists, keyed by the ids this app gives them (it seeds only one of them now). */
+/** The POC's lists, by id. The app ships none of them. */
 export function pocLists(poc: Poc): Record<string, { units: Array<any>; rules: Record<string, any> }> {
   const out: Record<string, { units: Array<any>; rules: Record<string, any> }> = {
     "builtin-burning-v1": { units: poc.DEFAULT_UNITS, rules: {} }
@@ -45,7 +45,7 @@ export function pocLists(poc: Poc): Record<string, { units: Array<any>; rules: R
   return out
 }
 
-/** A list in the shape of the seed file's lists. */
+/** A list as `Lists.create` takes it. */
 export interface PocList {
   id: string
   meta: { name: string; faction: string; detachments: Array<string>; mission: string }
@@ -55,12 +55,11 @@ export interface PocList {
   units: Array<any>
 }
 
-// plain JSON, so it is the same kind of object as the lists in the seed file
+// plain JSON, so it is the same kind of object as an imported list
 const plain = <A>(a: A): A => JSON.parse(JSON.stringify(a))
 
 /**
- * Strike Force Cophasta as the POC built it. The app no longer ships this list, but it is the only
- * reference that exercises the Space Marines rules, so the tests keep checking against it.
+ * Strike Force Cophasta as the POC built it: the only reference that exercises the Space Marines rules.
  */
 export const COPHASTA = "builtin-cophasta"
 
@@ -71,9 +70,8 @@ export function pocCophasta(poc: Poc = loadPoc()): PocList {
 }
 
 /**
- * The Burning One and the Exile as the POC's author built it by hand, before the importer existed.
- * The app ships the imported version instead; this one is where the handoff's calibration numbers
- * were measured, and the importer is checked against it.
+ * The Burning One and the Exile as the POC's author built it by hand, before the importer existed. The
+ * handoff's calibration numbers were measured on it, and the importer is checked against it.
  */
 export const BURNING_V1 = "builtin-burning-v1"
 
@@ -86,4 +84,23 @@ export function pocBurningV1(poc: Poc = loadPoc()): PocList {
     rules: {},
     units: poc.DEFAULT_UNITS
   }) as PocList
+}
+
+/**
+ * The Burning One and the Exile as the POC imported it. The app shipped it as its built-in list until
+ * balance dataslates made it obsolete (decision D-64). Its points and rules are out of date on purpose:
+ * the calibration and parity numbers were measured on exactly this list.
+ */
+export const BURNING_V2 = "builtin-burning-v2"
+
+export function pocBurningV2(poc: Poc = loadPoc()): PocList {
+  const list = poc.EXTRA_BUILTIN_LISTS.find((l) => l.id === BURNING_V2)
+  if (!list) throw new Error("kill-ledger/src/extra_lists.js no longer contains The Burning One and the Exile")
+  const { id, meta, groups, armyRules, rules, units } = plain(list) as PocList
+  // the POC writes "no scope" as null, where this app leaves the field out
+  const unscoped = Object.fromEntries(Object.entries(rules).map(([k, r]) => {
+    const { scope, ...rest } = r
+    return [k, scope == null ? rest : r]
+  }))
+  return { id, meta: { ...meta, name: "The Burning One and the Exile" }, groups, armyRules, rules: unscoped, units }
 }

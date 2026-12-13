@@ -1,4 +1,4 @@
-/** Coverage by toughness band: which band a target is in, what hurting one means, and the built-in list's coverage. */
+/** Coverage by toughness band: which band a target is in, what hurting one means, and the reference list's coverage. */
 import { describe, expect, it } from "vitest"
 import { BANDS, bandNotes, bandOf, bandView, coversBand, pointsRemoved, punchLine, reach } from "~/domain/bands"
 import type { AttackResult } from "~/domain/engine"
@@ -6,10 +6,11 @@ import { matrix } from "~/domain/ledger"
 import { defaultOpts } from "~/domain/options"
 import type { RuleBook, Target, Unit } from "~/domain/schema"
 import seed from "~/.server/seed/poc-seed.json"
+import { pocBurningV2 } from "./helpers/poc"
 
 const rules = seed.rules as unknown as RuleBook
 const targets = seed.targets as unknown as Array<Target>
-const v2 = seed.lists.find((l) => l.id === "builtin-burning-v2")! as unknown as { units: Array<Unit>; rules: RuleBook; groups: Record<string, { nm: string; short: string }> }
+const v2 = pocBurningV2() as unknown as { units: Array<Unit>; rules: RuleBook; groups: Record<string, { nm: string; short: string }> }
 const ledger = { units: v2.units, rules: { ...rules, ...v2.rules }, targets, opts: defaultOpts(), groups: v2.groups }
 const names = (us: ReadonlyArray<Unit>) => us.map((u) => u.nm)
 /** A matrix cell with just the numbers the band tests read. */
@@ -52,7 +53,7 @@ describe("toughness bands", () => {
     expect(reach(cell(6.4, cadians, 70), cadians, "return")).toBeLessThan(1)
   })
 
-  it("finds the built-in list’s anti-tank in its three big attached units", () => {
+  it("finds the reference list’s anti-tank in its three big attached units", () => {
     const v = bandView(matrix(ledger), "removes")
     expect(v.columns.map((c) => c.units.length)).toEqual([6, 5, 3, 3, 3, 3])
     const heavies = ["Fuegan + Fire Dragons", "Lhykhis + Warp Spiders", "Yriel + Voidscarred"]

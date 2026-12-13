@@ -5,7 +5,7 @@
  * through the site's sign-in and consent pages (see .server/auth), and each
  * call is checked against it and recorded as theirs in the usage log. The
  * tools read and score; nothing an agent sets is saved. A caller sees what they
- * would see signed in on the site: the built-in lists and their own by name,
+ * would see signed in on the site: their own lists by name,
  * and any list by its link. The site's owner also gets tools of their own:
  * saving a rule's translation to the library (the one tool that writes, and
  * only drafts), the usage report, checking for updates, and connected apps;
@@ -28,7 +28,7 @@ import { Lists } from "../repos/Lists"
 import { type RuleEntry, Rules } from "../repos/Rules"
 import { Targets } from "../repos/Targets"
 import { run } from "../runtime"
-import { listedFor } from "~/viewer"
+import { canEditList } from "~/viewer"
 import { connectedApps, listAccounts, type McpCaller, MCP_PATH, oauthClient, revokeApps, verifyMcpRequest } from "../auth/auth"
 import { updateByHand } from "../updates"
 import { noteUsage, usageReport } from "../usage"
@@ -70,7 +70,7 @@ async function load(ref: unknown): Promise<Loaded> {
     const [book, targets] = yield* Effect.all([(yield* Rules).book, (yield* Targets).all])
     return { list, rules: listRuleBook(book, list.rules), targets }
   }).pipe(Effect.catchTag("ListNotFound", () => Effect.succeed(null))))
-  if (!loaded) throw new ToolError(`There's no list "${id}". list_lists gives the built-in ones; other lists need their link or id.`)
+  if (!loaded) throw new ToolError(`There's no list "${id}". list_lists gives the signed-in person's own; other lists need their link or id.`)
   return loaded
 }
 
@@ -213,18 +213,15 @@ const OPTIONS: Record<string, JsonSchema> = {
 
 async function listLists(caller: McpCaller): Promise<ToolResult> {
   const lists = await run(Effect.flatMap(Lists, (l) => l.all))
-  const open = lists.filter((l) => listedFor(caller.viewer, l))
-  const units = (l: (typeof open)[number]) => `${l.units} units${l.datasheets !== l.units ? ` (${l.datasheets} datasheets)` : ""}`
-  const line = (l: (typeof open)[number]) => `- ${l.id}: ${l.name} (${l.faction || "no faction"}, ${units(l)}, ${l.pts} pts)`
-  const builtin = open.filter((l) => l.builtin)
-  const yours = open.filter((l) => !l.builtin)
+  const yours = lists.filter((l) => canEditList(caller.viewer, l))
+  const units = (l: (typeof yours)[number]) => `${l.units} units${l.datasheets !== l.units ? ` (${l.datasheets} datasheets)` : ""}`
+  const line = (l: (typeof yours)[number]) => `- ${l.id}: ${l.name} (${l.faction || "no faction"}, ${units(l)}, ${l.pts} pts)`
   return {
     text: [
-      `Built-in lists:\n${builtin.map(line).join("\n")}`,
       yours.length ? `${caller.viewer.name}'s lists:\n${yours.map(line).join("\n")}` : `${caller.viewer.name} hasn't imported any lists.`,
       "Other people's lists aren't listed, but any list opens by its link (https://khld.dev/cogitator-core/lists/<id>) or id: if the user means one that isn't above, ask them for its link."
     ].join("\n\n"),
-    data: { lists: open.map((l) => ({ id: l.id, name: l.name, faction: l.faction, units: l.units, datasheets: l.datasheets, pts: l.pts, builtin: l.builtin })) }
+    data: { lists: yours.map((l) => ({ id: l.id, name: l.name, faction: l.faction, units: l.units, datasheets: l.datasheets, pts: l.pts })) }
   }
 }
 
@@ -486,7 +483,7 @@ async function listsWith(caller: McpCaller, ruleId: string) {
       const l = yield* lists.get(s.id)
       const rules = listRuleBook(book, l.rules)
       const units = l.units.filter((u) => u.rules.some((id) => id === ruleId || rules[id]?.lib === ruleId)).map((u) => u.nm)
-      if (units.length) found.push({ id: l.id, name: l.meta.name, units, visible: listedFor(caller.viewer, s) })
+      if (units.length) found.push({ id: l.id, name: l.meta.name, units, visible: canEditList(caller.viewer, s) })
     }
     return found
   }))
@@ -900,7 +897,7 @@ export function cogitatorMcp(caller: McpCaller): McpServer {
   version: "1.2.0",
   instructions: [
     "Cogitator Core scores Warhammer 40,000 (11th edition) army lists: for every unit, how many enemy points it removes per point it costs (return %), against a set of benchmark targets, with the list's own rules applied. 65% or more is efficient.",
-    `You're signed in as ${caller.viewer.name}. list_lists names the built-in lists and theirs; any other list opens by its link (https://khld.dev/cogitator-core/lists/<id>) or id, so when the user names one you can't see, ask for its link. get_list shows a list's units, rules (and which aren't in the rules library yet), and the switches, target marks and Orders it can use. score_list gives the whole matrix under any situation; explain_matchup breaks one unit against one target down weapon by weapon. search_rules shows how a rule is modelled. Nothing you set in these is saved.`,
+    `You're signed in as ${caller.viewer.name}. list_lists names their lists; any other list opens by its link (https://khld.dev/cogitator-core/lists/<id>) or id, so when the user names one you can't see, ask for its link. get_list shows a list's units, rules (and which aren't in the rules library yet), and the switches, target marks and Orders it can use. score_list gives the whole matrix under any situation; explain_matchup breaks one unit against one target down weapon by weapon. search_rules shows how a rule is modelled. Nothing you set in these is saved.`,
     ...(owner
       ? [
           "As the site's owner you also have save_rule, which saves a rule's translation to the rules library as a draft: the one tool that changes anything, and every list with that rule scores with it at once. The translate_rules prompt sets you to work through a list's untranslated rules. And usage_report (who used the site and the MCP), check_for_updates (refresh the rules data) and manage_accounts (accounts and their connected apps)."
@@ -912,7 +909,7 @@ export function cogitatorMcp(caller: McpCaller): McpServer {
       name: "list_lists",
       title: "List the army lists",
       description:
-        "The built-in army lists and the signed-in person's own, with ids. Units are counted as on the table, a leader with the unit it joins; datasheets counts them apart. Other people's lists aren't listed but open by their link or id, so ask the user for the link.",
+        "The signed-in person's own army lists, with ids. Units are counted as on the table, a leader with the unit it joins; datasheets counts them apart. Other people's lists aren't listed but open by their link or id, so ask the user for the link.",
       inputSchema: { type: "object", properties: {}, additionalProperties: false },
       call: guarded(() => listLists(caller))
     },

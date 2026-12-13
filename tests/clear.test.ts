@@ -7,10 +7,11 @@ import { matrix } from "~/domain/ledger"
 import { defaultOpts } from "~/domain/options"
 import type { Opts, RuleBook, Target, Unit, Weapon } from "~/domain/schema"
 import seed from "~/.server/seed/poc-seed.json"
+import { pocBurningV2 } from "./helpers/poc"
 
 const rules = seed.rules as unknown as RuleBook
 const targets = seed.targets as unknown as Array<Target>
-const list = seed.lists.find((l) => l.id === "builtin-burning-v2")! as unknown as { units: Array<Unit>; rules: RuleBook; groups: Record<string, { nm: string; short: string }> }
+const list = pocBurningV2() as unknown as { units: Array<Unit>; rules: RuleBook; groups: Record<string, { nm: string; short: string }> }
 const book = { ...rules, ...list.rules }
 
 const weapon = (over: Partial<Weapon> = {}): Weapon => ({ nm: "Gun", t: "r", n: 1, A: 2, sk: 3, S: 5, AP: 0, D: 1, kw: {}, ...over })
@@ -88,7 +89,7 @@ describe("clearing a target", () => {
   })
 })
 
-describe("the view, on the built-in list", () => {
+describe("the view, on the reference list", () => {
   const ledger = { units: list.units, rules: book, groups: list.groups, targets, opts: { ...defaultOpts(), combine: true, flags: { ...defaultOpts().flags, charged: true } } }
   const m = matrix(ledger as never)
   const v = clearMatrix(m)

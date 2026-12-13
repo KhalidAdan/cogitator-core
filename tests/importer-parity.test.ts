@@ -1,6 +1,6 @@
 /**
  * Importer regression (handoff section 10). The POC ran its importer in
- * Chromium and compared matrix cells with the built-in lists; those built-in
+ * Chromium and compared matrix cells with its built-in lists; those
  * lists *are* the POC importer's output, so here the port's output is compared
  * with them directly, document for document, and then cell for cell.
  */
@@ -12,7 +12,7 @@ import type { RuleBook, Target, Unit } from "~/domain/schema"
 import { parseRosterSync, parseTextExport } from "~/.server/importer/roster"
 import seed from "~/.server/seed/poc-seed.json"
 import { ADDED_TARGETS } from "~/.server/seed/Seed"
-import { BURNING_V1, COPHASTA, pocBurningV1, pocCophasta, pocPath } from "./helpers/poc"
+import { BURNING_V1, BURNING_V2, COPHASTA, pocBurningV1, pocBurningV2, pocCophasta, pocPath } from "./helpers/poc"
 
 const library = seed.rules as unknown as RuleBook
 // the Culling Cogitator's 19, which the POC was built against; the targets added since (Seed.ts) are left out
@@ -31,9 +31,8 @@ type Reference = {
   armyRules: Array<string>
   meta: { faction: string; detachments: Array<string>; mission: string }
 }
-const fromPoc: Record<string, unknown> = { [COPHASTA]: pocCophasta(), [BURNING_V1]: pocBurningV1() }
-/** A reference list: the built-in list from the seed, or one of the others straight from the POC. */
-const builtin = (id: string) => (fromPoc[id] ?? seed.lists.find((l) => l.id === id)!) as unknown as Reference
+/** The POC's lists, by id. */
+const reference = { [COPHASTA]: pocCophasta(), [BURNING_V1]: pocBurningV1(), [BURNING_V2]: pocBurningV2() } as unknown as Record<string, Reference>
 
 /** Drop null/undefined properties so "absent" and "null" compare equal. */
 const tidy = (v: unknown): unknown => JSON.parse(JSON.stringify(v, (_k, x) => (x === null ? undefined : x)))
@@ -51,14 +50,14 @@ const cells = (units: Array<Unit>, rules: RuleBook) => {
 
 describe("roster importer", () => {
   const cases = [
-    ["burning-v2.ros", "burning-v2.txt", "builtin-burning-v2", 684],
+    ["burning-v2.ros", "burning-v2.txt", BURNING_V2, 684],
     ["cophasta.ros", "cophasta.txt", COPHASTA, 532]
   ] as const
 
   for (const [ros, txt, id, expectedCells] of cases) {
     describe(ros, () => {
       const got = parseRosterSync(fixture(ros), fixture(txt), ctx)
-      const want = builtin(id)
+      const want = reference[id]
 
       it("produces the same units, groups and rules as the POC importer", () => {
         expect(tidy(got.units)).toEqual(tidy(want.units))
@@ -70,7 +69,7 @@ describe("roster importer", () => {
         expect(got.meta.mission).toBe(want.meta.mission)
       })
 
-      it(`matches the built-in list in all ${expectedCells} matrix cells`, () => {
+      it(`matches the POC's list in all ${expectedCells} matrix cells`, () => {
         const a = cells(got.units, got.rules)
         const b = cells(want.units, want.rules)
         expect(Object.keys(a)).toEqual(Object.keys(b))
@@ -92,7 +91,7 @@ describe("roster importer", () => {
 
   it("v2 matches the hand-built v1 list on every unit they share (570 cells)", () => {
     const got = parseRosterSync(fixture("burning-v2.ros"), fixture("burning-v2.txt"), ctx)
-    const v1 = builtin(BURNING_V1)
+    const v1 = reference[BURNING_V1]
     const skip = ["Rangers A", "Rangers B", "Corsair Skyreavers C"]
     const nameKey = (s: string) => s.toLowerCase().replace(/^corsair /, "").replace(/ [ab]$/, "")
     let n = 0

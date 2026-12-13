@@ -27,7 +27,7 @@ import { listRuleBook, type NotInLibrary, notInLibrary, translateRequest } from 
 import { attackUnit } from "~/domain/engine"
 import { applyIntent, bareDatasheetOpts, intentFromForm } from "~/domain/options"
 import type { Opts } from "~/domain/schema"
-import { canEditList, isOwner, listedFor, useViewer } from "~/viewer"
+import { canEditList, isOwner, useViewer } from "~/viewer"
 import type { Route } from "./+types/list"
 
 export async function loader({ params, request, context }: Route.LoaderArgs) {
@@ -50,7 +50,7 @@ export async function loader({ params, request, context }: Route.LoaderArgs) {
     {
       ...rest,
       list: mine ? { ...loaded.list, opts: mine } : loaded.list,
-      lists: all.filter((l) => listedFor(viewer, l) || l.id === loaded.list.id),
+      lists: all.filter((l) => canEditList(viewer, l) || l.id === loaded.list.id),
       canEdit,
       listUrl,
       calibration: calibrationCheck()
@@ -62,16 +62,14 @@ export async function loader({ params, request, context }: Route.LoaderArgs) {
 /**
  * The anchor number from the handoff, computed by the running build from the
  * seed data (not the database, so edits can't move it): Yriel at 95 points
- * into Warp Spiders, bare datasheets, must be Σ 3.98 → 88.0%. The handoff
- * measured it on the POC's hand-built list; the built-in list gives the same
- * rows (tests/engine-parity.test.ts checks both).
+ * into Warp Spiders, bare datasheets, must be Σ 3.98 → 88.0%.
+ * tests/engine-parity.test.ts checks the whole rows, on the POC's lists.
  */
 function calibrationCheck() {
-  const list = seedData.lists.find((l) => l.id === seedData.defaultListId)
-  const yriel = list?.units.find((u) => u.id === "prince-yriel")
+  const yriel = seedData.calibrationUnit
   const spiders = seedData.targets.find((t) => t.id === "warp-spiders")
-  if (!list || !yriel || !spiders) return null
-  const r = attackUnit({ ...yriel, pts: 95 }, spiders, bareDatasheetOpts(list.units), { rules: seedData.rules, units: list.units })
+  if (!spiders) return null
+  const r = attackUnit(yriel, spiders, bareDatasheetOpts([yriel]), { rules: seedData.rules, units: [yriel] })
   return { total: r.total, roi: r.roi }
 }
 
@@ -208,7 +206,6 @@ export default function ListLayout({ loaderData, params }: Route.ComponentProps)
             {lists.map((l) => (
               <option key={l.id} value={l.id}>
                 {l.name}
-                {l.builtin ? " (built-in)" : ""}
               </option>
             ))}
             {signedIn ? <option value="__import">Import a list…</option> : null}

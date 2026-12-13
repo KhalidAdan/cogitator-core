@@ -9,12 +9,12 @@ import { applyIntent, defaultOpts, intentFromForm } from "~/domain/options"
 import type { RuleBook, Target, Unit } from "~/domain/schema"
 import seed from "~/.server/seed/poc-seed.json"
 import { ADDED_TARGETS } from "~/.server/seed/Seed"
-import { pocCophasta } from "./helpers/poc"
+import { pocBurningV2, pocCophasta } from "./helpers/poc"
 
 const rules = seed.rules as unknown as RuleBook
 // the handoff's numbers were measured against the Culling Cogitator's 19; the targets added since (Seed.ts) are left out
 const targets = (seed.targets as unknown as Array<Target>).filter((t) => !ADDED_TARGETS.some((a) => a.id === t.id))
-const list = (id: string) => seed.lists.find((l) => l.id === id)! as unknown as { units: Array<Unit>; rules: RuleBook; groups: Record<string, { nm: string; short: string }> }
+const v2 = pocBurningV2() as unknown as { units: Array<Unit>; rules: RuleBook; groups: Record<string, { nm: string; short: string }> }
 const form = (fields: Record<string, string>) => {
   const fd = new FormData()
   for (const [k, v] of Object.entries(fields)) fd.set(k, v)
@@ -22,7 +22,7 @@ const form = (fields: Record<string, string>) => {
 }
 
 describe("option intents", () => {
-  const units = list("builtin-burning-v2").units
+  const units = v2.units
   const apply = (fields: Record<string, string>, from = defaultOpts()) => applyIntent(from, intentFromForm(form(fields))!, units)
 
   it("sets the phase and ignores values it doesn’t know", () => {
@@ -85,7 +85,6 @@ describe("option intents", () => {
 })
 
 describe("the matrix view model", () => {
-  const v2 = list("builtin-burning-v2")
   const ledger = { units: v2.units, rules: { ...rules, ...v2.rules }, targets, opts: defaultOpts(), groups: v2.groups }
 
   it("orders targets infantry first and counts coverage at the 65% line", () => {
@@ -123,7 +122,7 @@ describe("the matrix view model", () => {
 
   it("only offers the target marks a unit in the list can set", () => {
     expect(availableMarks(v2.units, ledger.rules).map((m) => m.key).sort()).toEqual(["guide", "quarry", "riven", "spiritmark", "web"])
-    const cophasta = pocCophasta() as unknown as ReturnType<typeof list>
+    const cophasta = pocCophasta() as unknown as typeof v2
     expect(availableMarks(cophasta.units, { ...rules, ...cophasta.rules }).map((m) => m.label).sort()).toEqual(["Hailstrike-marked", "Shattered"])
     // a mark left on from another list is forced off where nobody can set it
     const o = effectiveOpts({ units: cophasta.units, rules }, { ...defaultOpts(), flags: { riven: true, shattered: true } })
@@ -214,8 +213,7 @@ describe("rule effects in words", () => {
 })
 
 describe("a list's rule book", () => {
-  it("leaves the built-in list's rules as they are, so the calibration can't move", () => {
-    const v2 = list("builtin-burning-v2")
+  it("leaves the reference list's rules as they are, so the calibration can't move", () => {
     expect(listRuleBook(rules, v2.rules)).toEqual({ ...rules, ...v2.rules })
   })
 

@@ -122,10 +122,10 @@ Uploading a roster stores it as a pending import and redirects to a review page 
 The roster XML and text export are stored with the list. That's what makes "Re-read the roster file" possible: add a rule to the library, re-read, and the list picks it up.
 
 ### D-24. Built-in lists can be reset but not deleted
-They are the calibration reference. Imported lists can be deleted. (Since D-35 there is one.)
+They are the calibration reference. Imported lists can be deleted. (Since D-35 there was one; since D-64 there are none.)
 
 ### D-25. A live calibration check stays in the footer
-As in the POC, every list page shows Yriel into Warp Spiders computed by the running build. It uses the seed data rather than the database, so editing a rule or a target can't move it; if that number is ever not 3.98 → 88.0%, the engine itself has changed.
+As in the POC, every list page shows Yriel into Warp Spiders computed by the running build. It uses the seed data rather than the database, so editing a rule or a target can't move it; if that number is ever not 3.98 → 88.0%, the engine itself has changed. (Since D-64 the seed keeps just Yriel's datasheet for it.)
 
 ### D-26. Named "Cogitator Core"; the list header still says "Kill ledger"
 The app and the repo are Cogitator Core, as you called it. I kept "Kill ledger" as the small label above the list name, since that's the name of the tool inside the app. Trivial to change in `app/routes/list.tsx`.
@@ -207,6 +207,8 @@ The panel leaves out ability differences, which the Database check tab still lis
 
 ### D-35. One built-in list; your rosters are test fixtures (2 October, your call)
 
+(Since D-64 there is no built-in list.)
+
 *The Burning One and the Exile* is now the only built-in list: the imported v2, under the list's own name. The POC's hand-built v1 is gone from the app. On upgrade, an existing database drops v1, renames v2 (unless you've renamed it yourself) and moves you to it if v1 was open.
 
 - **The id stays `builtin-burning-v2`**, so its URL, your saved options and the active-list setting carry over. Only the name changed.
@@ -264,7 +266,7 @@ better-auth, email and password, and **no sign-up**: everyone uses the site as b
 |---|---|
 | Anyone | Open any list by its link, and try its switches and modifiers (kept in their browser, in a cookie, never on the list). Browse the library, the database and datasheets. |
 | A friend | Import lists, which are theirs, and change them. |
-| You (the owner) | Everything: check for updates and follow factions, edit the rules library and benchmark targets, manage accounts, and own the built-in list and any list from before accounts. |
+| You (the owner) | Everything: check for updates and follow factions, edit the rules library and benchmark targets, manage accounts, and own any list from before accounts. |
 
 - **The first account** is made at `/setup`, which works only while there is no owner and only with the `SETUP_CODE` secret, so nobody else can claim the site after a deploy. After that, the **Accounts** page (owner only) adds friends, sets a new password (there's no email, so you pass it on), and removes accounts, whose lists become yours.
 - **better-auth runs on the app's own database.** Its four tables are migration `0005_accounts`. Its queries go through Effect's `SqlClient` via a small Kysely dialect (`app/.server/auth/dialect.ts`), so there's one connection and the same code runs in the Node tests. It's only called server-side from loaders and actions; its HTTP endpoints aren't mounted.
@@ -343,7 +345,7 @@ Orders are modelled. **Pick a unit in the modifier bar and give it an Order**; t
 You asked for the app to be usable by agents. The `cf` CLI had little to offer: khld.dev already lets every AI bot in (bot protection, AI crawler blocking and training/search/user-agent blocking are all off), Markdown for Agents needs a Pro plan and only converts origin responses (every page here comes from the Worker), and AI Search with NLWeb would only index crawled pages, not the scores the app computes under switches and modifiers. So the app now has its own **MCP endpoint at `https://khld.dev/cogitator-core/mcp`**, which Claude, ChatGPT and coding agents can add as a connector.
 
 - **Six read-only tools:** `list_lists`, `get_list` (units, weapons, rules, and the switches, marks and Orders a list can use), `score_list` (the matrix, under any switches, modifiers, Orders and rule switches), `explain_matchup` (one unit against one target, weapon by weapon), `list_targets`, and `search_rules`.
-- **It sees what a signed-out visitor sees**: the built-in list by name, any other list by its link or id. Nothing an agent sets is saved. No sign-in, so no OAuth; writing to lists through it would need one.
+- **It sees what a signed-out visitor sees** (until agents signed in; since D-64 there is no built-in list either): the built-in list by name, any other list by its link or id. Nothing an agent sets is saved. No sign-in, so no OAuth; writing to lists through it would need one.
 - **The same engine and view model as the pages**, so its numbers are the page's numbers; options are applied the way the controls apply a click.
 - **Served by the Durable Object before React Router** (no cookies, no form checks, open CORS), with a small hand-written MCP layer: stateless Streamable HTTP, JSON responses, the four methods a tools server needs. The official SDK would have brought an HTTP framework and a JSON Schema compiler that generates code, which Workers forbid. The tests drive the endpoint with the SDK's own client, so they're known to agree.
 - **Agents' guesses are forgiven**: units and targets can be named by id, name, or a part of the name only one has, and a wrong one is answered with the valid choices.
@@ -595,6 +597,14 @@ Some weapons have a second profile headed "HUNTER: MONSTER/VEHICLE". The rule: b
 - **The restriction** is on the weapon row as `vs` (the same keyword filter a rule's clause has). The engine leaves such a row out against a target that doesn't match ("Can only target Monster or Vehicle units"), then picks the best of what's left, as it already did.
 - **Neither source says which keywords.** The stored rows show the roster file gives the Hunter profile no ability but Melta 2, and Wahapedia's export drops the "HUNTER:" line its page prints between the two rows. Every one I can find (the two melta weapons, and six Orks weapons on the live pages) is Monster/Vehicle, so that is assumed when the file is silent. If a file does carry "HUNTER: X/Y" among a row's abilities, on either row, that is used. A Hunter profile for something else would be read wrong until then.
 - **Saved lists** keep their old rows until "Read the roster again": The Host of the Angel and Strike Force Tu'shan both need it.
+
+### D-64. No built-in list (13 December, your call)
+Balance dataslates made *The Burning One and the Exile* obsolete, so the app no longer ships it, and nothing replaces it. Every list is now someone's import. On upgrade (seed version 14) an existing database drops it, with any edits or switches saved on it; imported lists aren't touched.
+
+- **Its links stop working.** `/lists/builtin-burning-v2` is a 404, and a browser that last had it open goes to the Lists page.
+- **Signed-out visitors have nothing to try.** The Lists page tells them a list opens by its link. Signed in with no lists, it says how to import one. For an agent, `list_lists` gives only the person's own lists.
+- **The calibration hasn't moved.** The footer's live check only ever needed Prince Yriel's bare datasheet, so the seed keeps that one unit. The tests read the whole list from `kill-ledger`, as they already did for the hand-built v1 and Cophasta, so parity still covers the same 72,618 cells. Its out-of-date points are the point there: the published numbers were measured on them.
+- **"Built-in" is gone from the code**, not just the list: the flag on lists, the rename on upgrade, and the site-wide "last opened list" setting, which nothing had read since it became a cookie (D-39). The database's `builtin` column stays, unused.
 
 ---
 

@@ -1,10 +1,10 @@
 /**
- * Your lists: open one, delete an imported one, or import another. A roster
+ * Your lists: open one, delete one, or import another. A roster
  * file dropped anywhere on the page is sent to the import page's "read" action,
  * which redirects to its review, exactly as choosing the file there would.
  *
- * Signed in, you see your own lists and the built-in one; signed out, just the
- * built-in one. Other people's lists open by their link.
+ * Signed in, you see your own lists; signed out, none. Other people's lists
+ * open by their link.
  */
 import { Effect } from "effect"
 import { useEffect, useRef, useState } from "react"
@@ -12,7 +12,7 @@ import { data, Link, useFetcher } from "react-router"
 import { requireListEditor, viewerOf } from "~/.server/access"
 import { Lists } from "~/.server/repos/Lists"
 import { run } from "~/.server/runtime"
-import { canEditList, listedFor } from "~/viewer"
+import { canEditList } from "~/viewer"
 import type { Route } from "./+types/lists"
 
 export async function loader({ context }: Route.LoaderArgs) {
@@ -20,7 +20,7 @@ export async function loader({ context }: Route.LoaderArgs) {
   const all = await run(Effect.flatMap(Lists, (l) => l.all))
   return {
     signedIn: !!viewer,
-    lists: all.filter((l) => listedFor(viewer, l)).map((l) => ({ ...l, canEdit: canEditList(viewer, l) }))
+    lists: all.filter((l) => canEditList(viewer, l))
   }
 }
 
@@ -30,8 +30,7 @@ export async function action({ request, context }: Route.ActionArgs) {
   if (form.get("intent") !== "delete" || !id) throw data({ message: "Unknown action." }, { status: 400 })
   const list = await run(Effect.flatMap(Lists, (l) => l.get(id)))
   requireListEditor(context, request, list)
-  // the built-in list is the calibration reference; it can be reset but not removed
-  if (!list.builtin) await run(Effect.flatMap(Lists, (l) => l.remove(id)))
+  await run(Effect.flatMap(Lists, (l) => l.remove(id)))
   return { ok: true }
 }
 
@@ -120,6 +119,7 @@ export default function ListsIndex({ loaderData }: Route.ComponentProps) {
     importer.submit(form, { method: "post", action: "/lists/import", encType: "multipart/form-data" })
   }, signedIn)
 
+  const lists = loaderData.lists.filter((l) => l.id !== deleting)
   const problem = dropped?.problem ?? (!reading && importer.data?.error ? importer.data.error : null)
   return (
     <main>
@@ -136,8 +136,8 @@ export default function ListsIndex({ loaderData }: Route.ComponentProps) {
           <h2>{signedIn ? "Your lists" : "Lists"}</h2>
           <div className="meta">
             {signedIn
-              ? "Your imported lists, and the built-in list, the calibration reference. Anyone with a list’s link can open it; only you can change yours."
-              : "The built-in list, to try. Lists shared with you open by their link. Accounts are made by the site’s owner; sign in to import your own."}
+              ? "The lists you’ve imported. Anyone with a list’s link can open it; only you can change yours."
+              : "A list opens by its link. Accounts are made by the site’s owner; sign in to import your own."}
           </div>
         </div>
         {signedIn ? (
@@ -155,27 +155,25 @@ export default function ListsIndex({ loaderData }: Route.ComponentProps) {
         {problem ? <p className="note warn">{problem}</p> : null}
       </div>
       <section className="mylists">
-        <div className="tbl-scroll">
-          <table className="dt">
-            <thead>
-              <tr>
-                <th>List</th>
-                <th className="l">Faction</th>
-                <th>Units</th>
-                <th>Points</th>
-                <th className="l" />
-              </tr>
-            </thead>
-            <tbody>
-              {loaderData.lists
-                .filter((l) => l.id !== deleting)
-                .map((l) => (
+        {lists.length ? (
+          <div className="tbl-scroll">
+            <table className="dt">
+              <thead>
+                <tr>
+                  <th>List</th>
+                  <th className="l">Faction</th>
+                  <th>Units</th>
+                  <th>Points</th>
+                  <th className="l" />
+                </tr>
+              </thead>
+              <tbody>
+                {lists.map((l) => (
                   <tr key={l.id}>
                     <td>
                       <Link to={`/lists/${l.id}`} prefetch="intent">
                         <b>{l.name}</b>
                       </Link>
-                      {l.builtin ? <span className="hint"> built-in</span> : null}
                     </td>
                     <td className="l">{l.faction}</td>
                     <td>
@@ -187,28 +185,31 @@ export default function ListsIndex({ loaderData }: Route.ComponentProps) {
                       <Link className="btn" to={`/lists/${l.id}`}>
                         Open
                       </Link>{" "}
-                      {l.builtin || !l.canEdit ? null : (
-                        <fetcher.Form
-                          method="post"
-                          style={{ display: "inline" }}
-                          onSubmit={(e) => {
-                            if (!window.confirm(`Delete “${l.name}”?`)) e.preventDefault()
-                          }}
-                        >
-                          <input type="hidden" name="intent" value="delete" />
-                          <input type="hidden" name="id" value={l.id} />
-                          <button className="btn ghost danger" type="submit">
-                            Delete
-                          </button>
-                        </fetcher.Form>
-                      )}
+                      <fetcher.Form
+                        method="post"
+                        style={{ display: "inline" }}
+                        onSubmit={(e) => {
+                          if (!window.confirm(`Delete “${l.name}”?`)) e.preventDefault()
+                        }}
+                      >
+                        <input type="hidden" name="intent" value="delete" />
+                        <input type="hidden" name="id" value={l.id} />
+                        <button className="btn ghost danger" type="submit">
+                          Delete
+                        </button>
+                      </fetcher.Form>
                     </td>
                   </tr>
                 ))}
-            </tbody>
-          </table>
-        </div>
-        {signedIn ? <p className="hint">Or drop a roster file anywhere on this page to import it.</p> : null}
+              </tbody>
+            </table>
+          </div>
+        ) : null}
+        {signedIn ? (
+          <p className="hint">
+            {lists.length ? "Or drop a roster file anywhere on this page to import it." : "No lists yet. Import one, or drop its roster file anywhere on this page."}
+          </p>
+        ) : null}
       </section>
     </main>
   )

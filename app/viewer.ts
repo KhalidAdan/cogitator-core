@@ -30,12 +30,8 @@ export const isOwner = (v: Viewer | null | undefined): boolean => v?.role === "o
 export const MIN_PASSWORD = 10
 
 /**
- * May this person change this list? Its owner may; a list with no owner (the
- * built-in list, and lists from before accounts) belongs to the site's owner.
+ * May this person change this list? Its owner may; a list with no owner (from
+ * before accounts) belongs to the site's owner.
  */
 export const canEditList = (v: Viewer | null | undefined, list: { readonly ownerId?: string | null }): boolean =>
   !!v && (list.ownerId ? list.ownerId === v.id : v.role === "owner")
-
-/** Lists shown on someone's "Your lists": theirs, plus the built-in list for everyone. */
-export const listedFor = (v: Viewer | null | undefined, list: { readonly ownerId?: string | null; readonly builtin: boolean }): boolean =>
-  list.builtin || canEditList(v, list)

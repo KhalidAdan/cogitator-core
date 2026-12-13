@@ -4,8 +4,8 @@
  * 1. Calibration (handoff section 7 / 10): with bare datasheets, four rows
  *    reproduce the Culling Cogitator for all 19 targets, and Yriel into Warp
  *    Spiders is Σ 3.98 → 88.0%. Measured on the POC's hand-built list, and
- *    held on the list the app ships, whose footer shows the live number.
- * 2. Parity: every cell of the built-in list and of the POC's two other lists,
+ *    held on its imported one, whose Yriel the app's footer shows live.
+ * 2. Parity: every cell of the POC's three lists,
  *    split and combined, under a spread of option scenarios, equals the POC
  *    engine's value. This is what licenses moving the POC's by-name rule
  *    branches into data.
@@ -15,17 +15,16 @@ import { attackerList, attackUnit, MOD0 } from "~/domain/engine"
 import { bareDatasheetOpts, defaultOpts } from "~/domain/options"
 import type { Mod, Opts, RuleBook, Target, Unit } from "~/domain/schema"
 import seed from "~/.server/seed/poc-seed.json"
-import { ADDED_TARGETS } from "~/.server/seed/Seed"
-import { COPHASTA, loadPoc, pocBurningV1, pocCophasta, pocLists, toPocOpts } from "./helpers/poc"
+import { ADDED_TARGETS, seedData } from "~/.server/seed/Seed"
+import { COPHASTA, loadPoc, pocBurningV1, pocBurningV2, pocCophasta, pocLists, toPocOpts } from "./helpers/poc"
 
 const rules = seed.rules as unknown as RuleBook
 // the Culling Cogitator's 19: the targets added since (Seed.ts) aren't part of the calibration
 const targets = (seed.targets as unknown as Array<Target>).filter((t) => !ADDED_TARGETS.some((a) => a.id === t.id))
 type TestList = { id: string; units: Array<Unit>; rules: RuleBook }
-// the list the app ships, plus the POC's hand-built Aeldari list and its Space Marines list (see tests/helpers/poc.ts)
-const builtin = seed.lists[0] as unknown as TestList
-const lists = [builtin, pocBurningV1(), pocCophasta()] as unknown as Array<TestList>
-const v1 = lists[1]
+// the POC's Aeldari list, imported and hand-built, and its Space Marines list (see tests/helpers/poc.ts)
+const lists = [pocBurningV2(), pocBurningV1(), pocCophasta()] as unknown as Array<TestList>
+const [v2, v1] = lists
 
 describe("calibration against the Culling Cogitator", () => {
   const EXPECT: Record<string, Array<number>> = {
@@ -36,7 +35,7 @@ describe("calibration against the Culling Cogitator", () => {
   }
 
   // [list, its id for Yriel]: the importer names him by his datasheet, the hand-built list didn't
-  for (const [list, yrielId] of [[v1, "yriel"], [builtin, "prince-yriel"]] as const) {
+  for (const [list, yrielId] of [[v1, "yriel"], [v2, "prince-yriel"]] as const) {
     describe(list.id, () => {
       const bare = bareDatasheetOpts(list.units)
       const ctx = { rules, units: list.units }
@@ -60,6 +59,16 @@ describe("calibration against the Culling Cogitator", () => {
       })
     })
   }
+})
+
+describe("the live check in every list's footer", () => {
+  it("needs only Yriel's datasheet to give Σ 3.98 → 88.0%", () => {
+    const yriel = seedData.calibrationUnit
+    expect(yriel).toEqual(v2.units.find((u) => u.id === "prince-yriel"))
+    const spiders = seedData.targets.find((t) => t.id === "warp-spiders")!
+    const r = attackUnit(yriel, spiders, bareDatasheetOpts([yriel]), { rules: seedData.rules, units: [yriel] })
+    expect([r.total.toFixed(2), r.roi.toFixed(1)]).toEqual(["3.98", "88.0"])
+  })
 })
 
 describe("parity with the POC engine", () => {

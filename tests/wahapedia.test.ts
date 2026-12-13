@@ -28,6 +28,7 @@ import { loadDirectory } from "~/.server/node/directory"
 import { antiOf, parseWeaponKeywords } from "~/domain/keywords"
 import type { Unit, Weapon } from "~/domain/schema"
 import { stripHtml, textHash } from "~/domain/text"
+import { BURNING_V2, pocBurningV2 } from "./helpers/poc"
 
 describe("export CSV dialect", () => {
   it("splits on fields, not lines, so HTML with newlines stays in its column", () => {
@@ -259,7 +260,8 @@ const folder = existsSync(ROOT)
 const exportDir = folder ? join(ROOT, folder) : null
 
 const Repos = Layer.mergeAll(Lists.layer, Rules.layer, Targets.layer, Settings.layer, Snapshots.layer)
-const TestLayer = Layer.effectDiscard(seed).pipe(Layer.provideMerge(Repos), Layer.provideMerge(layerAt(":memory:")))
+/** A seeded database with the POC's Aeldari list in it. */
+const TestLayer = Layer.effectDiscard(Effect.andThen(seed, Effect.flatMap(Lists, (lists) => lists.create(pocBurningV2())))).pipe(Layer.provideMerge(Repos), Layer.provideMerge(layerAt(":memory:")))
 
 describe.skipIf(!exportDir)("with the downloaded export", () => {
   it("has every file the spec lists", () => {
@@ -336,7 +338,7 @@ describe.skipIf(!exportDir)("with the downloaded export", () => {
 
     it.effect("checks the Aeldari list: every unit resolves and the weapon profiles agree", () =>
       Effect.gen(function*() {
-        const list = yield* (yield* Lists).get("builtin-burning-v2")
+        const list = yield* (yield* Lists).get(BURNING_V2)
         const check = yield* checkList(list, yield* (yield* Rules).book)
         expect(check.factionId).toBe("AE")
         expect(check.totals.unmatched).toBe(0)
@@ -355,7 +357,7 @@ describe.skipIf(!exportDir)("with the downloaded export", () => {
 
     it.effect("applies database values to a unit without touching what it couldn’t match", () =>
       Effect.gen(function*() {
-        const list = yield* (yield* Lists).get("builtin-burning-v2")
+        const list = yield* (yield* Lists).get(BURNING_V2)
         const check = yield* checkList(list, yield* (yield* Rules).book)
         const unit = list.units.find((u) => u.id === "fire-dragons")!
         const c = check.units.find((u) => u.unitId === "fire-dragons")!

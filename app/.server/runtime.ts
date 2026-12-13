@@ -53,7 +53,7 @@ const Warmup = Layer.effectDiscard(
 /** Everything the app's loaders and actions can ask for, over a migrated database. */
 export const appLayer = (db: Layer.Layer<SqlClient.SqlClient>) =>
   Warmup.pipe(
-    // seed first: the warm-up and every request expect the library and the built-in list in place
+    // seed first: the warm-up and every request expect the library and the targets in place
     Layer.provideMerge(SeedLive),
     Layer.provideMerge(Repos),
     Layer.provideMerge(db)

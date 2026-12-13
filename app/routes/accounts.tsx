@@ -21,7 +21,7 @@ export async function loader({ context, request }: Route.LoaderArgs) {
     accounts: accounts.map((a) => ({
       ...a,
       // lists without an owner are the site owner's
-      lists: lists.filter((l) => !l.builtin && (l.ownerId === a.id || (!l.ownerId && a.role === "owner"))).length
+      lists: lists.filter((l) => l.ownerId === a.id || (!l.ownerId && a.role === "owner")).length
     }))
   }
 }

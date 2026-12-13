@@ -30,7 +30,7 @@ export function requireOwner(context: Context, request: Request): Viewer {
   return v
 }
 
-/** This list's owner (the site's owner for the built-in list). */
+/** This list's owner (the site's owner for lists from before accounts). */
 export function requireListEditor(context: Context, request: Request, list: { readonly ownerId?: string | null }): Viewer {
   const v = requireViewer(context, request)
   if (!canEditList(v, list)) throw data({ message: "Only the list’s owner can change it." }, { status: 403 })

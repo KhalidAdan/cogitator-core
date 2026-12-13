@@ -22,7 +22,7 @@ import { Targets } from "~/.server/repos/Targets"
 import { seed } from "~/.server/seed/Seed"
 import { applyPoints, checkList, manualUnitFor, modelCount, pointsDrift } from "~/.server/wahapedia/check"
 import type { Unit } from "~/domain/schema"
-import { pocCophasta } from "./helpers/poc"
+import { BURNING_V2, pocBurningV2, pocCophasta } from "./helpers/poc"
 
 /** A page as Next.js streams it: the payload split across script tags, as JS string literals. */
 const page = (payload: string) => {
@@ -248,7 +248,8 @@ const aeldariPage = saved("aeldari")
 const marinesPage = saved("space-marines")
 
 const Repos = Layer.mergeAll(Lists.layer, Rules.layer, Targets.layer, Settings.layer)
-const TestLayer = Layer.effectDiscard(seed).pipe(Layer.provideMerge(Repos), Layer.provideMerge(layerAt(":memory:")))
+/** A seeded database with the POC's Aeldari list in it. */
+const TestLayer = Layer.effectDiscard(Effect.andThen(seed, Effect.flatMap(Lists, (lists) => lists.create(pocBurningV2())))).pipe(Layer.provideMerge(Repos), Layer.provideMerge(layerAt(":memory:")))
 
 describe.skipIf(!aeldariPage || !marinesPage)("with the saved Field Manual pages", () => {
   const aeldari = () => parseFieldManualTokens(pageTokens(aeldariPage!))
@@ -294,7 +295,7 @@ describe.skipIf(!aeldariPage || !marinesPage)("with the saved Field Manual pages
 
     it.effect("prices a list from the Field Manual with no Wahapedia export loaded", () =>
       Effect.gen(function*() {
-        const list = yield* (yield* Lists).get("builtin-burning-v2")
+        const list = yield* (yield* Lists).get(BURNING_V2)
         const check = yield* checkList(list, yield* (yield* Rules).book)
         expect(check.snapshot).toBeNull()
         expect(check.manual?.slug).toBe("aeldari")
