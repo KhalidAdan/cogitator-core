@@ -321,7 +321,15 @@ export const CLAUSE: { readonly [K in keyof Fx]-?: When<NonNullable<Fx[K]>> | Do
     // Ignores Cover only does something when the target is in cover
     credit: (v, c) => c.cover || Object.keys(v).some((k) => k !== "ic"),
     says: (v) => Object.entries(v).map(([k, n]) => granted(k, n)),
-    help: ["grant", '{"sus": 1, "lethal": 1, "lance": 1, "ic": 1, "dev": 1, "cleave": 1, "tl": 1}: weapon abilities to add']
+    // every ability the editor's checkboxes offer, so the help never lists fewer than a rule can grant
+    help: [
+      "grant",
+      `{"sus": 1, "lethal": 1, "blast": 1}: weapon abilities to add, 1 for a flag or X for Sustained Hits X, Blast X and the like. Keys: ${ABILITIES.filter(
+        (a) => a.grant
+      )
+        .map((a) => `${a.key} (${a.label}${a.n ? " X" : ""})`)
+        .join(", ")}`
+    ]
   },
   anti: {
     label: "Weapons gain Anti-",

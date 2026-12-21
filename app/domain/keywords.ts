@@ -26,7 +26,7 @@ export const ABILITIES: ReadonlyArray<{ readonly key: string; readonly label: st
   { key: "rf", label: "Rapid Fire", n: true, grant: true },
   { key: "melta", label: "Melta", n: true, grant: true },
   { key: "heavy", label: "Heavy", grant: true },
-  { key: "blast", label: "Blast", grant: true },
+  { key: "blast", label: "Blast", n: true, grant: true },
   { key: "torrent", label: "Torrent", grant: true },
   { key: "pistol", label: "Pistol" },
   { key: "indirect", label: "Indirect Fire" },

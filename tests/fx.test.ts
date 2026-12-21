@@ -154,6 +154,20 @@ describe("clauses from different places combine by the same rules", () => {
     expect(both.wound).toBeCloseTo(3 / 6)
   })
 
+  it("grants Blast to the named weapon only, adding attacks per five models in the target", () => {
+    const book: RuleBook = { od: { nm: "Overlapping Destruction", src: "Datasheet", dmg: true, txt: "", fx: [{ phase: "ranged", weapon: "heavy bolter", grant: { blast: 1 } }] } }
+    const u = unit({ rules: ["od"], w: [gun({ nm: "Heavy Bolter", n: 3, A: 3 }), gun({ nm: "Bolt Pistol", A: 1 })] })
+    // ten models: Blast 1 adds two attacks to each of the three heavy bolters, none to the pistol
+    const hb = row(u, opts(), book, "Heavy Bolter")
+    expect(hb.attacks).toBe(15)
+    expect(hb.notes).toEqual(["Overlapping Destruction", "Blast +2"])
+    expect(row(u, opts(), book, "Bolt Pistol").attacks).toBe(1)
+    // a single model takes no extra attacks, and Blast 2 takes the number
+    expect(attackUnit(u, { ...target, N: 1 }, opts(), { rules: book, units: [u] }).rows.find((r) => r.w.nm === "Heavy Bolter")!.attacks).toBe(9)
+    expect(describeFx({ grant: { blast: 2 } })).toBe("Blast 2")
+    expect(FX_HELP.find(([k]) => k === "grant")![1]).toMatch(/blast \(Blast X\)/)
+  })
+
   it("applies a core ability a rule granted", () => {
     const u = unit({ rules: ["lance"] })
     const charged = row(u, opts({ flags: { charged: true } }), rules, "Blade")
