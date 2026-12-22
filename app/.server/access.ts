@@ -9,9 +9,7 @@ type Context = Readonly<RouterContextProvider>
 
 const signInFirst = (request: Request) => {
   const url = new URL(request.url)
-  // the path as the app sees it, without the site prefix that redirect() adds back
-  const back = url.pathname.replace(/^\/cogitator-core/, "") + url.search
-  return redirect(`/sign-in?back=${encodeURIComponent(back || "/")}`)
+  return redirect(`/sign-in?back=${encodeURIComponent(url.pathname + url.search)}`)
 }
 
 export const viewerOf = (context: Context): Viewer | null => context.get(viewerContext)

@@ -42,7 +42,7 @@ describe("who may change what", () => {
 describe("accounts on the app's database", () => {
   const runtime = ManagedRuntime.make(layerAt(":memory:"))
   const request = (cookie?: string, ip = "203.0.113.7") =>
-    new Request("http://localhost:5173/cogitator-core/lists", { headers: { ...(cookie ? { cookie } : {}), "cf-connecting-ip": ip } })
+    new Request("http://localhost:5173/lists", { headers: { ...(cookie ? { cookie } : {}), "cf-connecting-ip": ip } })
   /** The Cookie header a browser would send back after these Set-Cookie headers. */
   const cookieFrom = (setCookies: ReadonlyArray<string>) =>
     setCookies.map((c) => c.split(";")[0]).filter((c) => !c.endsWith("=")).join("; ")
@@ -74,8 +74,10 @@ describe("accounts on the app's database", () => {
     if (!result.ok) return
     const cookie = cookieFrom(result.setCookies)
     expect(cookie).toMatch(/cogitator\.session_token=/)
-    // the cookie stays on this site's path; khld.dev hosts other sites
-    expect(result.setCookies.find((c) => c.startsWith("cogitator.session_token"))).toMatch(/Path=\/cogitator-core/)
+    // the cookie names no domain, so it stays on this subdomain; khld.dev's other apps have their own
+    const session = result.setCookies.find((c) => c.startsWith("cogitator.session_token"))
+    expect(session).toMatch(/Path=\/(;|$)/)
+    expect(session).not.toMatch(/Domain=/i)
 
     const { viewer } = await getViewer(request(cookie))
     expect(viewer).toMatchObject({ name: "Khalid", email: "khalid@example.com", role: "owner" })

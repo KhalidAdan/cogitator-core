@@ -279,9 +279,9 @@ describe("rules a list has that the library doesn't", () => {
 
   it("asks an agent to translate them by name, at the list's address, and to check the rest", () => {
     const found = notInLibrary(units, listRuleBook(rules, own)).filter((x) => x.rule.todo)
-    const text = translateRequest({ name: "The Red Sands Remember", url: "https://khld.dev/cogitator-core/lists/L1" }, found)
+    const text = translateRequest({ name: "The Red Sands Remember", url: "https://cogitator.khld.dev/lists/L1" }, found)
     expect(text).toBe(
-      "My Cogitator Core list “The Red Sands Remember” (https://khld.dev/cogitator-core/lists/L1) has a rule the damage engine doesn't model yet: Legendary Killer. Read the list with get_list. Translate it with save_rule, which saves a draft to the rules library, and any other rule there that isn't in the library but does change damage. Check each one with explain_matchup, then tell me what you modelled and anything you weren't sure of."
+      "My Cogitator Core list “The Red Sands Remember” (https://cogitator.khld.dev/lists/L1) has a rule the damage engine doesn't model yet: Legendary Killer. Read the list with get_list. Translate it with save_rule, which saves a draft to the rules library, and any other rule there that isn't in the library but does change damage. Check each one with explain_matchup, then tell me what you modelled and anything you weren't sure of."
     )
   })
 })

@@ -7,5 +7,5 @@ BETTER_AUTH_URL=http://localhost:5173
 # Signs sessions: any long random value, e.g. `node -e "console.log(crypto.randomBytes(32).toString('base64url'))"`
 BETTER_AUTH_SECRET=
 
-# What /cogitator-core/setup asks for before it creates the owner's account
+# What /setup asks for before it creates the owner's account
 SETUP_CODE=

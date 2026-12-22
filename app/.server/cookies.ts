@@ -10,10 +10,9 @@ import { Option, Schema } from "effect"
 import { createCookie } from "react-router"
 import { Opts } from "~/domain/schema"
 
-const PATH = "/cogitator-core"
 const secure = (request: Request) => new URL(request.url).protocol === "https:"
 
-const optsCookie = (listId: string) => createCookie(`opts-${listId}`, { path: PATH, sameSite: "lax", httpOnly: true, maxAge: 60 * 60 * 24 * 90 })
+const optsCookie = (listId: string) => createCookie(`opts-${listId}`, { path: "/", sameSite: "lax", httpOnly: true, maxAge: 60 * 60 * 24 * 90 })
 const decodeOpts = Schema.decodeUnknownOption(Opts)
 
 /** The options this browser has set on a list, if any. Anything that doesn't decode is ignored. */
@@ -26,7 +25,7 @@ export const writeViewerOpts = (request: Request, listId: string, opts: Opts) =>
 
 export const clearViewerOpts = (request: Request, listId: string) => optsCookie(listId).serialize("", { maxAge: 0, secure: secure(request) })
 
-const activeList = createCookie("active-list", { path: PATH, sameSite: "lax", httpOnly: true, maxAge: 60 * 60 * 24 * 365 })
+const activeList = createCookie("active-list", { path: "/", sameSite: "lax", httpOnly: true, maxAge: 60 * 60 * 24 * 365 })
 
 export async function readActiveList(request: Request): Promise<string | null> {
   const v = await activeList.parse(request.headers.get("Cookie"))

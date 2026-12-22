@@ -1,5 +1,5 @@
 /**
- * Cogitator Core for AI agents, over MCP, at /cogitator-core/mcp.
+ * Cogitator Core for AI agents, over MCP, at /mcp.
  *
  * Every call is signed in: the person's MCP client gets an OAuth access token
  * through the site's sign-in and consent pages (see .server/auth), and each
@@ -219,7 +219,7 @@ async function listLists(caller: McpCaller): Promise<ToolResult> {
   return {
     text: [
       yours.length ? `${caller.viewer.name}'s lists:\n${yours.map(line).join("\n")}` : `${caller.viewer.name} hasn't imported any lists.`,
-      "Other people's lists aren't listed, but any list opens by its link (https://khld.dev/cogitator-core/lists/<id>) or id: if the user means one that isn't above, ask them for its link."
+      "Other people's lists aren't listed, but any list opens by its link (https://cogitator.khld.dev/lists/<id>) or id: if the user means one that isn't above, ask them for its link."
     ].join("\n\n"),
     data: { lists: yours.map((l) => ({ id: l.id, name: l.name, faction: l.faction, units: l.units, datasheets: l.datasheets, pts: l.pts })) }
   }
@@ -421,7 +421,7 @@ async function searchRules(a: Args): Promise<ToolResult> {
 
 // ---------- translating rules (the owner's) ----------
 
-const SITE = "https://khld.dev/cogitator-core"
+const SITE = "https://cogitator.khld.dev"
 
 /** A field of the effect vocabulary as JSON Schema, from how the rule editor asks for it. */
 function fieldSchema(input: FieldInput): JsonSchema {
@@ -897,7 +897,7 @@ export function cogitatorMcp(caller: McpCaller): McpServer {
   version: "1.2.0",
   instructions: [
     "Cogitator Core scores Warhammer 40,000 (11th edition) army lists: for every unit, how many enemy points it removes per point it costs (return %), against a set of benchmark targets, with the list's own rules applied. 65% or more is efficient.",
-    `You're signed in as ${caller.viewer.name}. list_lists names their lists; any other list opens by its link (https://khld.dev/cogitator-core/lists/<id>) or id, so when the user names one you can't see, ask for its link. get_list shows a list's units, rules (and which aren't in the rules library yet), and the switches, target marks and Orders it can use. score_list gives the whole matrix under any situation; explain_matchup breaks one unit against one target down weapon by weapon. search_rules shows how a rule is modelled. Nothing you set in these is saved.`,
+    `You're signed in as ${caller.viewer.name}. list_lists names their lists; any other list opens by its link (https://cogitator.khld.dev/lists/<id>) or id, so when the user names one you can't see, ask for its link. get_list shows a list's units, rules (and which aren't in the rules library yet), and the switches, target marks and Orders it can use. score_list gives the whole matrix under any situation; explain_matchup breaks one unit against one target down weapon by weapon. search_rules shows how a rule is modelled. Nothing you set in these is saved.`,
     ...(owner
       ? [
           "As the site's owner you also have save_rule, which saves a rule's translation to the rules library as a draft: the one tool that changes anything, and every list with that rule scores with it at once. The translate_rules prompt sets you to work through a list's untranslated rules. And usage_report (who used the site and the MCP), check_for_updates (refresh the rules data) and manage_accounts (accounts and their connected apps)."

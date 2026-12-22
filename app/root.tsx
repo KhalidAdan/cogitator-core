@@ -76,8 +76,7 @@ export const meta: Route.MetaFunction = () => [
   { name: "description", content: "How many enemy points does each unit remove per point it costs?" }
 ]
 
-// under the app's prefix, like the built assets, so Cloudflare serves it without running the Worker
-export const links: Route.LinksFunction = () => [{ rel: "icon", href: "/cogitator-core/favicon.svg", type: "image/svg+xml" }]
+export const links: Route.LinksFunction = () => [{ rel: "icon", href: "/favicon.svg", type: "image/svg+xml" }]
 
 export function Layout({ children }: { children: React.ReactNode }) {
   const data = useRouteLoaderData<typeof loader>("root")

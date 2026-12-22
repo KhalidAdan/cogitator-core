@@ -15,6 +15,7 @@ import { durableDb } from "~/.server/db/DurableDb"
 import { appLayer, executeSql, installRuntime, run, scheduledUpdate } from "~/.server/runtime"
 import { serveApp } from "~/.server/serve"
 import { installUsage, pruneUsage } from "~/.server/usage"
+import { movedTo } from "./moved"
 
 const handler = createRequestHandler(() => import("virtual:react-router/server-build"), import.meta.env.MODE)
 
@@ -56,17 +57,11 @@ export class CogitatorCore extends DurableObject<Env> {
   }
 }
 
-/** The app's path on the domain; React Router's `basename`. */
-const BASE = "/cogitator-core"
-
 export default {
   fetch(request, env) {
-    // On khld.dev only /cogitator-core reaches this Worker (see the routes in wrangler.jsonc); on workers.dev
-    // and in development everything does, so anything outside the app is sent into it.
-    const url = new URL(request.url)
-    // OAuth discovery lives at the site's root, with the app's paths after it (RFC 8414, RFC 9728); the app answers it
-    const discovery = /^\/\.well-known\/(oauth-authorization-server|openid-configuration|oauth-protected-resource)\//.test(url.pathname)
-    if (!discovery && url.pathname !== BASE && !url.pathname.startsWith(`${BASE}/`)) return Response.redirect(new URL(`${BASE}/`, url).toString(), 302)
+    // links from when the app was at khld.dev/cogitator-core, which still comes here (see the routes in wrangler.jsonc)
+    const moved = movedTo(request.url, env.BETTER_AUTH_URL)
+    if (moved) return Response.redirect(moved, 308)
     return env.APP.get(env.APP.idFromName("main")).fetch(request)
   }
 } satisfies ExportedHandler<Env>

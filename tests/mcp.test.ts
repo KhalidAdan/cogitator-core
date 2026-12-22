@@ -51,7 +51,7 @@ interface Session {
 async function oauthSignIn(who: { email: string; password: string }, existing?: string): Promise<Session> {
   let clientId = existing
   if (!clientId) {
-    const reg = await app("/cogitator-core/api/auth/oauth2/register", {
+    const reg = await app("/api/auth/oauth2/register", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -77,23 +77,23 @@ async function oauthSignIn(who: { email: string; password: string }, existing?: 
     code_challenge_method: "S256",
     resource: URL_
   })
-  const start = await app(`/cogitator-core/api/auth/oauth2/authorize?${authorize}`, { redirect: "manual" })
+  const start = await app(`/api/auth/oauth2/authorize?${authorize}`, { redirect: "manual" })
   expect(start.status, await start.clone().text()).toBe(302)
   const login = pathOf(start.headers.get("location")!)
-  expect(login.url.pathname).toBe("/cogitator-core/sign-in")
+  expect(login.url.pathname).toBe("/sign-in")
   // the sign-in page posts back the signed request it was sent with
   const signedIn = await signIn(new Request(login.url), who.email, who.password, login.query)
   if (!signedIn.ok) throw new Error(signedIn.message)
   let next = pathOf(signedIn.next!)
   let consentShown = false
-  if (next.url.pathname === "/cogitator-core/consent") {
+  if (next.url.pathname === "/consent") {
     consentShown = true
     const back = await consent(new Request(next.url, { headers: { cookie: cookieHeader(signedIn.setCookies) } }), next.query, true)
     next = pathOf(back)
   }
   expect(`${next.url.origin}${next.url.pathname}`).toBe(CALLBACK)
   expect(next.url.searchParams.get("state")).toBe("state-1")
-  const tokenResponse = await app("/cogitator-core/api/auth/oauth2/token", {
+  const tokenResponse = await app("/api/auth/oauth2/token", {
     method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams({
@@ -180,8 +180,8 @@ describe("signing in", () => {
     const resource = (await (await app(`/.well-known/oauth-protected-resource${MCP_PATH}`)).json()) as { resource: string; authorization_servers: Array<string> }
     expect(resource.resource).toBe(URL_)
     const issuer = resource.authorization_servers[0]
-    expect(issuer).toBe(`${SITE}/cogitator-core/api/auth`)
-    const meta = (await (await app(`/.well-known/oauth-authorization-server/cogitator-core/api/auth`)).json()) as Record<string, any>
+    expect(issuer).toBe(`${SITE}/api/auth`)
+    const meta = (await (await app(`/.well-known/oauth-authorization-server/api/auth`)).json()) as Record<string, any>
     expect(meta).toMatchObject({
       issuer,
       authorization_endpoint: `${issuer}/oauth2/authorize`,
@@ -195,8 +195,8 @@ describe("signing in", () => {
     expect(sam.consentShown).toBe(true)
     const again = await oauthSignIn(FRIEND, sam.clientId)
     expect(again.consentShown).toBe(false)
-    expect((await app("/cogitator-core/api/auth/sign-up/email", { method: "POST", body: "{}" })).status).toBe(200)
-    expect(await (await app("/cogitator-core/api/auth/sign-up/email", { method: "POST", body: "{}" })).text()).toBe("a page")
+    expect((await app("/api/auth/sign-up/email", { method: "POST", body: "{}" })).status).toBe(200)
+    expect(await (await app("/api/auth/sign-up/email", { method: "POST", body: "{}" })).text()).toBe("a page")
   })
 })
 
@@ -252,9 +252,9 @@ describe("clients that name themselves by URL (Claude does)", () => {
         code_challenge_method: "S256",
         resource: URL_
       })
-      const r = await app(`/cogitator-core/api/auth/oauth2/authorize?${q}`, { redirect: "manual" })
+      const r = await app(`/api/auth/oauth2/authorize?${q}`, { redirect: "manual" })
       expect(r.status, await r.clone().text()).toBe(302)
-      expect(new URL(r.headers.get("location")!, SITE).pathname).toBe("/cogitator-core/sign-in")
+      expect(new URL(r.headers.get("location")!, SITE).pathname).toBe("/sign-in")
     })
     expect(await oauthClient(CLAUDE.client_id)).toMatchObject({ name: "Claude", uri: "https://claude.ai" })
   })
@@ -278,8 +278,11 @@ describe("the MCP endpoint", () => {
 
   it("reads a list by id or by a link to any of its pages", async () => {
     const byId = await call("get_list", { list: guard })
-    const byLink = await call("get_list", { list: `https://khld.dev/cogitator-core/lists/${guard}/units/kasrkin` })
-    expect(byLink.structuredContent).toEqual(byId.structuredContent)
+    // the address now, and the one from before the app had its own subdomain
+    for (const site of ["https://cogitator.khld.dev", "https://khld.dev/cogitator-core"]) {
+      const byLink = await call("get_list", { list: `${site}/lists/${guard}/units/kasrkin` })
+      expect(byLink.structuredContent).toEqual(byId.structuredContent)
+    }
     expect(byId.content[0].text).toMatch(/Field Ordnance Battery/)
     expect(byId.structuredContent.orders.map((o: any) => o.id)).toContain("take-aim")
     expect(byId.structuredContent.marks.map((m: any) => m.key)).toContain("recon")
@@ -367,7 +370,7 @@ describe("translating rules", () => {
     expect(owner.getServerCapabilities()?.prompts).toBeDefined()
     expect((await owner.listPrompts()).prompts.map((p) => p.name)).toEqual(["translate_rules"])
     const text = (r: { messages: Array<{ content: any }> }) => r.messages[0].content.text as string
-    const p = text(await owner.getPrompt({ name: "translate_rules", arguments: { list: `https://khld.dev/cogitator-core/lists/${recon}` } }))
+    const p = text(await owner.getPrompt({ name: "translate_rules", arguments: { list: `https://cogitator.khld.dev/lists/${recon}` } }))
     expect(p).toMatch(/^Translate the rules in Recon test/)
     expect(p).toMatch(/### Daring Recon \(Datasheet\)\nAt the start of your Shooting phase.*\nUnits with it:\n- Scout Sentinels A \(.*vehicle.*\): /)
     expect(p).toMatch(/## Conditions in use\n- charged: Charged this turn \(built in\)/)
@@ -392,7 +395,7 @@ describe("translating rules", () => {
     // Khalid's list by name; the two Guard lists that are someone else's are counted
     expect(r.structuredContent.lists).toEqual([{ id: recon, name: "Recon test", units: ["Scout Sentinels A", "Scout Sentinels B"] }])
     expect(r.structuredContent.otherLists).toBe(2)
-    expect(r.content[0].text).toMatch(/khld\.dev\/cogitator-core\/library\/daring-recon/)
+    expect(r.content[0].text).toMatch(/https:\/\/cogitator\.khld\.dev\/library\/daring-recon/)
     const after = await sentinels()
     expect(after.structuredContent.total).toBeGreaterThan(before.structuredContent.total)
     expect(after.content[0].text).toMatch(/Rules in play: .*Daring Recon/)

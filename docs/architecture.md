@@ -44,7 +44,8 @@ app/
   routes.ts          the route table
 
 workers/app.ts       the Cloudflare Worker, and the Durable Object that holds the database and runs the app
-wrangler.jsonc       what gets deployed: Worker, Durable Object, routes on khld.dev (see cloudflare.md)
+workers/moved.ts     sends links to the app's old address (khld.dev/cogitator-core) to the new one
+wrangler.jsonc       what gets deployed: Worker, Durable Object, its address on khld.dev (see cloudflare.md)
 scripts/             wahapedia:fetch and mfm:fetch (test data), poc-export
 tests/               engine parity, importer parity, database, Wahapedia pipeline, domain, your rosters
 kill-ledger/         the POC, untouched; the tests' oracle
@@ -171,7 +172,7 @@ The Wahapedia integration tests skip themselves when no export has been download
 ## Commands
 
 ```bash
-npm run dev               # develop in workerd, http://localhost:5173/cogitator-core/
+npm run dev               # develop in workerd, http://localhost:5173
 npm run preview           # the production build, locally, in workerd
 npm run deploy            # build and deploy to Cloudflare (wrangler login first)
 npm test                  # all tests

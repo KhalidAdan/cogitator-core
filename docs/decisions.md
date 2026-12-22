@@ -252,7 +252,7 @@ Not done: skipping the server round trip after a toggle entirely. It would save 
 You wanted khld.dev on Cloudflare with this as its first site, always on. The free plan was ruled out by its 10 ms CPU limit per request, which several pages exceed every time (the matrix, the database check, reading a roster), and by its 100,000 rows written a day, which one Wahapedia load uses up. The free-plan alternative was a rewrite that moves the heavy work into the browser and builds the reference data in a GitHub Action. You chose the $5 Workers Paid plan instead, which runs the app as it is.
 
 - **One Durable Object runs the app**: its SQLite storage is the database, it renders the pages, and its alarm runs the scheduled update. This is the closest match to the app's design (one process, one SQLite file, in-memory caches, a background schedule), so only the database driver, the disk access and the schedule changed. See [cloudflare.md](cloudflare.md).
-- **Served at khld.dev/cogitator-core** through routes, leaving the rest of the domain for other sites.
+- **Served at khld.dev/cogitator-core** through routes, leaving the rest of the domain for other sites. *(Since D-65, at cogitator.khld.dev.)*
 - **Public, no login**, at first and at your request (accounts followed in D-39). The update button has a ten-minute cooldown so it can't be used to hammer Wahapedia or Games Workshop.
 - **Wrangler builds and deploys; `cf` manages the account.** `cf migrate` converted the project, but `cf build` can't yet build a React Router app (the details are in cloudflare.md), so the migration was reverted.
 - **Local development runs in Cloudflare's runtime** (workerd, through Cloudflare's Vite plugin), with its own local database. Your old `data/cogitator.db` is no longer used by the app. The tests still run in Node.
@@ -350,7 +350,7 @@ You asked for the app to be usable by agents. The `cf` CLI had little to offer: 
 - **Served by the Durable Object before React Router** (no cookies, no form checks, open CORS), with a small hand-written MCP layer: stateless Streamable HTTP, JSON responses, the four methods a tools server needs. The official SDK would have brought an HTTP framework and a JSON Schema compiler that generates code, which Workers forbid. The tests drive the endpoint with the SDK's own client, so they're known to agree.
 - **Agents' guesses are forgiven**: units and targets can be named by id, name, or a part of the name only one has, and a wrong one is answered with the valid choices.
 
-*Since D-47 the endpoint requires sign-in.*
+*Since D-47 the endpoint requires sign-in, and since D-65 it's at `https://cogitator.khld.dev/mcp`.*
 
 ---
 
@@ -605,6 +605,18 @@ Balance dataslates made *The Burning One and the Exile* obsolete, so the app no 
 - **Signed-out visitors have nothing to try.** The Lists page tells them a list opens by its link. Signed in with no lists, it says how to import one. For an agent, `list_lists` gives only the person's own lists.
 - **The calibration hasn't moved.** The footer's live check only ever needed Prince Yriel's bare datasheet, so the seed keeps that one unit. The tests read the whole list from `kill-ledger`, as they already did for the hand-built v1 and Cophasta, so parity still covers the same 72,618 cells. Its out-of-date points are the point there: the published numbers were measured on them.
 - **"Built-in" is gone from the code**, not just the list: the flag on lists, the rename on upgrade, and the site-wide "last opened list" setting, which nothing had read since it became a cookie (D-39). The database's `builtin` column stays, unused.
+
+### D-65. Every site gets its own subdomain; this one is cogitator.khld.dev (21 December, your call)
+You want khld.dev to house everything you make, one subdomain each. Cogitator Core moves from khld.dev/cogitator-core to **https://cogitator.khld.dev**, and runs at the root of it.
+
+- **The other sites don't get Workers** (your call). Most will be static, and you don't want a bill that grows with each one. They go on Cloudflare Pages, where static files are free and unlimited, and can share one repository. The steps are in [cloudflare.md](cloudflare.md#adding-another-site).
+- **This app stays the one Worker**, on the same $5 plan, which is charged per account. Moving it adds nothing to the bill. It uses a custom domain, not a route, so deploying creates the DNS record and certificate.
+- **The `/cogitator-core` prefix is gone from the app**: no base path in React Router, plain `/assets`, and discovery documents at the subdomain's own root, so the three `/.well-known` routes on khld.dev went too.
+- **Old links keep working.** The Worker still answers khld.dev/cogitator-core and redirects each address to the same page. An agent given an old list link reads it as before.
+- **Everyone signs in once more**, and switches a visitor set on someone else's list are forgotten: browsers keep cookies by host. In return, each app's cookies are its own.
+- **Connected assistants have to be added again**, at `https://cogitator.khld.dev/mcp`. Their tokens are issued for one exact address, and clients drop the token when they follow a redirect to another host. Serving both addresses for a while was possible, but the only connection was yours.
+- **The Worker keeps its name**, `cogitator-core`. The database belongs to the Worker of that name.
+- **The rate-limit rule had to widen**, from paths under `/cogitator-core` to every path on the zone.
 
 ---
 

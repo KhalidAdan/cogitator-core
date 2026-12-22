@@ -26,16 +26,14 @@ import { createLocalJWKSet, jwtVerify } from "jose"
 import { MIN_PASSWORD, type Role, type Viewer } from "~/viewer"
 import { type Execute, ExecuteDialect } from "./dialect"
 
-/** The app's path on the site: React Router's basename. */
-export const BASE = "/cogitator-core"
-const AUTH_BASE = `${BASE}/api/auth`
+const AUTH_BASE = "/api/auth"
 /** The MCP endpoint, the resource OAuth access tokens are issued for. */
-export const MCP_PATH = `${BASE}/mcp`
+export const MCP_PATH = "/mcp"
 
 export interface AuthConfig {
   /** BETTER_AUTH_SECRET: signs sessions. */
   readonly secret: string
-  /** BETTER_AUTH_URL: where the site is served, e.g. https://khld.dev. */
+  /** BETTER_AUTH_URL: where the site is served, e.g. https://cogitator.khld.dev. */
   readonly baseURL: string
   /** SETUP_CODE: what `/setup` asks for before it creates the owner's account. Unset: setup is closed. */
   readonly setupCode: string | null
@@ -82,16 +80,16 @@ export const authOptions = (config: AuthConfig) =>
     },
     advanced: {
       cookiePrefix: "cogitator",
-      // khld.dev will host other sites; this one's cookies stay on its own path
-      defaultCookieAttributes: { path: "/cogitator-core", sameSite: "lax", httpOnly: true }
+      // no domain, so the browser keeps them to this subdomain and khld.dev's other apps never see them
+      defaultCookieAttributes: { path: "/", sameSite: "lax", httpOnly: true }
     },
     telemetry: { enabled: false },
     plugins: [
       // the keys access tokens are signed with
       jwt(),
       mcp({
-        loginPage: `${BASE}/sign-in`,
-        consentPage: `${BASE}/consent`,
+        loginPage: "/sign-in",
+        consentPage: "/consent",
         resource: `${config.baseURL}${MCP_PATH}`,
         // Claude and ChatGPT register themselves (RFC 7591), newer clients name themselves by URL (cimd, below).
         // Registering grants nothing: a client still needs one of the owner's accounts to sign in, and their consent.
