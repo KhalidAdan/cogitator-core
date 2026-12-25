@@ -19,7 +19,7 @@ import { Targets } from "../repos/Targets"
 import { LIBRARY_RULES } from "./library"
 import raw from "./poc-seed.json"
 
-const VERSION = 14
+const VERSION = 15
 
 /**
  * Benchmark targets added after the Culling Cogitator's 19, which the calibration is measured against. Each goes into
@@ -74,6 +74,13 @@ export const RULE_REVIEWS: ReadonlyArray<{ readonly since: number; readonly ids:
     ids: ["fire-support"],
     status: "verified",
     note: "Verified on 18 October 2026 by Claude Code, at Khalid's request: the wording checked against Wahapedia's (the 16 October export) and the numbers with explain_matchup. Known overstatement: units of more than 6 models get it in the matrix too."
+  },
+  {
+    since: 15,
+    // Aeldari (The Craftworld Is Imperiled; all five drafted through save_rule)
+    ids: ["bladestorm", "doom", "blade-of-the-clans", "hand-of-asuryan", "psychic-communion"],
+    status: "verified",
+    note: "Verified on 25 December 2026 by Claude Code, at Khalid's request: the wording checked against Wahapedia's live pages and the numbers with explain_matchup."
   }
 ]
 

@@ -10,7 +10,9 @@ Per unit size, tiered by how many of the unit you take, plus enhancement costs. 
 **2. Should the database and translations be shareable with friends, or private only?** *Still yours.*
 Today it's one SQLite file on this machine, so it's private by construction. If you ever want to share, the split the handoff suggested still holds: stats, points and your translations are shareable; Games Workshop's verbatim text (the `wh_*` tables and the "official wording" on each rule) is not. The schema keeps them in separate tables and columns, so that split is available when you want it.
 
-**3. Confirm the three low-confidence rules.** *Still yours.*
+**3. Confirm the three low-confidence rules.** *"This unit" was answered on 25 December; the other two are still yours.*
+Core rules 19.04: a rule on "this unit" or "models in this unit" covers every model in an attached unit, which is what the engine does (D-66). The original question:
+
 Close-Quarters versus other guns; "this unit" abilities spreading across an attached unit; Lethal Hits as optional when the weapon also has Devastating Wounds. The engine does what the POC did for all three. I hoped the export would settle them, but it doesn't: `Abilities.csv` holds unit abilities (Leader, Scouts, Deep Strike, the army rules), not the weapon abilities or the core rules, so there is still no rules source for these in the project. "This unit" is the one the database can help with: every leader ability's official wording is now beside its paraphrase in the rules library, so you can see case by case whether it says "this model" or "this unit".
 
 **4. Should "Charged this turn" stay on by default?** *Still yours.*

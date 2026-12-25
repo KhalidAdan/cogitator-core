@@ -618,6 +618,18 @@ You want khld.dev to house everything you make, one subdomain each. Cogitator Co
 - **The Worker keeps its name**, `cogitator-core`. The database belongs to the Worker of that name.
 - **The rate-limit rule had to widen**, from paths under `/cogitator-core` to every path on the zone.
 
+### D-66. The Craftworld Is Imperiled's rules verified (25 December, your call)
+Five Aeldari rules, drafted through `save_rule` (D-50), checked against Wahapedia's live pages and with `explain_matchup`, and verified at your request (seed v15). The import named three. The other two, Hand of Asuryan and Psychic Communion, had been read as no effect on damage.
+
+- **Bladestorm** (Dire Avengers): ranged weapons have Sustained Hits 1 within half range. Shared, so Asurmen's Bloody Twins get it too. It waits for a new switch, "Target is within half range", because a rule can't read the modifier bar's half-range setting. Rapid Fire and Melta still follow the bar, so set both.
+- **Doom** (Eldrad Ulthran): a list-wide mark, "Doomed", that gives every Aeldari attacker +1 to wound. It adds nothing to a Lance weapon that charged, since wound modifiers are capped at +1.
+- **Blade of the Clans** (Clanblade): melee attacks have Sustained Hits 1. Shared, so the Dragon Knights and Stonesinger in the unit get it too, on every melee weapon.
+- **Hand of Asuryan** (Asurmen): once per battle his Bloody Twins get Damage 3, Anti-Infantry 5+ and Devastating Wounds, behind its own switch. The engine can only add to Damage, so it's +1 on the profile's 2.
+- **Psychic Communion** (Warlock Conclave): +1 Attacks and Strength on Destructor for each other Aeldari Psyker within 6", to a maximum of +2. The engine can't count them, so there's a switch for one and a switch for two or more; with both on, only the +2 counts.
+- **"This unit" reaches the whole attached unit.** Core rules 19.04 says so, which settles that part of open question 3 and backs D-55's call on the Multispectral Visor.
+
+Left out: **Strategic Commander** (Eldrad), whose text isn't in the roster file. **Seer Council's detachment rule** isn't on the list, but it only makes stratagems cheaper.
+
 ---
 
 ## Things I chose not to do
