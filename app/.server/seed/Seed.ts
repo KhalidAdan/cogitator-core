@@ -19,7 +19,7 @@ import { Targets } from "../repos/Targets"
 import { LIBRARY_RULES } from "./library"
 import raw from "./poc-seed.json"
 
-const VERSION = 15
+const VERSION = 16
 
 /**
  * Benchmark targets added after the Culling Cogitator's 19, which the calibration is measured against. Each goes into
@@ -81,6 +81,13 @@ export const RULE_REVIEWS: ReadonlyArray<{ readonly since: number; readonly ids:
     ids: ["bladestorm", "doom", "blade-of-the-clans", "hand-of-asuryan", "psychic-communion"],
     status: "verified",
     note: "Verified on 25 December 2026 by Claude Code, at Khalid's request: the wording checked against Wahapedia's live pages and the numbers with explain_matchup."
+  },
+  {
+    since: 16,
+    // reworded through save_rule when half range became the modifier bar's to set (D-67), which made it a draft again
+    ids: ["bladestorm"],
+    status: "verified",
+    note: "Still verified on 25 December 2026: Half range in the modifier bar now sets its condition, so its card was reworded. The effect hasn't changed."
   }
 ]
 

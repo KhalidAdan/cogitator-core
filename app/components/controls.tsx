@@ -206,7 +206,7 @@ const MOD_GROUPS: ReadonlyArray<ReadonlyArray<ModControl>> = [
   ],
   [
     ["cover", "Cover", ONOFF, "Ranged only"],
-    ["half", "Half range", ONOFF, "Melta, Rapid Fire"],
+    ["half", "Half range", ONOFF, "Melta, Rapid Fire and rules like Bladestorm"],
     [
       "rf",
       "Rapid Fire",

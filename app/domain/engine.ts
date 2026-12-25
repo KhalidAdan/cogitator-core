@@ -63,6 +63,9 @@ export type ResolvedMod = Required<Omit<Mod, "apply" | "order">>
 /** The situation flag that is on while a unit is under an Order. It isn't a switch: the modifier bar's Order sets it. */
 export const ORDER = "order"
 
+/** The situation flag that is on within half range. Not a switch either: the modifier bar's Half range sets it, as it does for Melta and Rapid Fire. */
+export const HALF_RANGE = "halfrange"
+
 /**
  * The Order a unit is under: the most specific scope's, a datasheet's over its
  * attached unit's over all units'. In an attached unit shown as one row, a
@@ -75,10 +78,16 @@ export function orderFor(unit: Unit, opts: Pick<Opts, "mods">, w?: Weapon): stri
   return (own && mods[own]?.order) || (grp && mods[grp]?.order) || mods.all?.order || ""
 }
 
-/** The situation flags as one unit (or one of its weapons) sees them. */
+/** Is the target within half range of this unit (or of one of its weapons), by the modifier bar? */
+const withinHalf = (unit: Unit | undefined, opts: Pick<Opts, "mods">, w?: Weapon): boolean =>
+  (unit ? modScopes(unit, w) : ["all"]).some((sc) => !!opts.mods?.[sc]?.half)
+
+/** The situation flags as one unit (or one of its weapons) sees them: the switches, and what the modifier bar sets for it. */
 export function unitFlags(unit: Unit | undefined, opts: Pick<Opts, "flags" | "mods">, w?: Weapon): Readonly<Record<string, boolean>> {
+  const { flags } = opts
   const under = !!unit && !!orderFor(unit, opts, w)
-  return !!opts.flags[ORDER] === under ? opts.flags : { ...opts.flags, [ORDER]: under }
+  const half = withinHalf(unit, opts, w)
+  return !!flags[ORDER] === under && !!flags[HALF_RANGE] === half ? flags : { ...flags, [ORDER]: under, [HALF_RANGE]: half }
 }
 
 export function modsFor(unit: Unit, w: Weapon, opts: Opts): ResolvedMod {

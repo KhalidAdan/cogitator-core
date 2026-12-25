@@ -3,9 +3,9 @@
  * state of each rule chip. Pure functions over a list, the rules that apply to
  * it, the targets and the options — the same on the server and in the browser.
  */
-import { attackerList, attackUnit, type AttackResult, effectiveRules, ORDER, ruleKey, unitFlags, unitPts } from "./engine"
+import { attackerList, attackUnit, type AttackResult, effectiveRules, ruleKey, unitFlags, unitPts } from "./engine"
 import { describeRule } from "./fx"
-import { SITUATION } from "./options"
+import { CONDITIONS, SITUATION } from "./options"
 import type { Group, Opts, Rule, RuleBook, Target, Unit } from "./schema"
 
 export interface Ledger {
@@ -81,8 +81,8 @@ export interface SituationInfo {
  */
 export function situations(units: ReadonlyArray<Unit>, rules: RuleBook): Array<SituationInfo> {
   const out: Array<SituationInfo> = SITUATION.map(([key, label, hint]) => ({ key, label, hint }))
-  // being under an Order isn't a switch: the modifier bar's Order sets it, unit by unit
-  const seen = new Set([...out.map((s) => s.key), ORDER])
+  // being under an Order or within half range isn't a switch: the modifier bar sets those, unit by unit
+  const seen = new Set(CONDITIONS.map(([key]) => key))
   for (const u of units) {
     for (const id of u.rules) {
       const r = rules[id]
@@ -329,7 +329,7 @@ export function findings(l: Ledger, m: Matrix): Array<Finding> {
         const without = avg(r.unit, { ...l.opts, enh: false, off })
         const adds = members(r.unit).some((mem) => {
           const er = mem?.enh?.id ? l.rules[mem.enh.id] : undefined
-          return !!er && er.dmg && (!er.cond || !!l.opts.flags[er.cond])
+          return !!er && er.dmg && (!er.cond || !!unitFlags(mem, l.opts)[er.cond])
         })
         return { unit: r.unit, withIt: r.avg, free, without, adds }
       })

@@ -433,6 +433,21 @@ describe("translating rules", () => {
     expect(on.structuredContent.total).toBeGreaterThan(off.structuredContent.total)
   })
 
+  it("takes half range from the modifier bar: no switch, and none reported when one is sent", async () => {
+    const r = await callAs(owner, "save_rule", { rule: "Daring Recon", switches: [], condition: "halfrange", effects: [{ phase: "ranged", when: "halfrange", rrHit: "ones" }] })
+    expect(r.structuredContent.rule).toMatchObject({ cond: "halfrange", condNm: "Target is within half range" })
+    const listed = await callAs(owner, "get_list", { list: recon })
+    expect(listed.structuredContent.switches.map((s: any) => s.key)).not.toContain("halfrange")
+    const explain = (more: object) => callAs(owner, "explain_matchup", { list: recon, unit: "scout-sentinels-a", target: "intercessors", saved: false, ...more })
+    const off = await explain({})
+    const sent = await explain({ switches: { halfrange: true } })
+    expect(sent.structuredContent.total).toBe(off.structuredContent.total)
+    expect(sent.content[0].text).not.toMatch(/switches on: [^;]*halfrange/)
+    expect((await explain({ modifiers: [{ halfRange: true }] })).structuredContent.total).toBeGreaterThan(off.structuredContent.total)
+    const save = (await owner.listTools()).tools.find((t) => t.name === "save_rule")!
+    expect(save.description).toMatch(/set unit by unit in the modifier bar rather than with a switch: order \(Under an Order\), halfrange/)
+  })
+
   it("is the owner's alone, and says it writes", async () => {
     const save = (await owner.listTools()).tools.find((t) => t.name === "save_rule")!
     expect(save.annotations).toMatchObject({ readOnlyHint: false, destructiveHint: true })

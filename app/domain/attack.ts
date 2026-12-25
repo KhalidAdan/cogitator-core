@@ -141,7 +141,7 @@ export interface Armed {
   readonly attackerKw: string
   /** The weapon's name, lower case, without an attached unit's "Member: " prefix. */
   readonly name: string
-  /** Situation switches as this weapon's unit sees them: the list's, plus "order" while it is under one. */
+  /** Situation switches as this weapon's unit sees them: the list's, plus what the modifier bar sets for it ("order", "halfrange"). */
   readonly flags: Readonly<Record<string, boolean>>
 }
 

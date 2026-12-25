@@ -5,7 +5,9 @@
  */
 import { useEffect } from "react"
 import { Link, useNavigate, useSearchParams } from "react-router"
+import { unitFlags } from "~/domain/engine"
 import { availableMarks, RULE_STATE_TITLE, ruleState } from "~/domain/ledger"
+import { BAR_CONDITIONS } from "~/domain/options"
 import { Toggle } from "./controls"
 import { type LedgerContext, useLedger } from "./ledger"
 
@@ -72,6 +74,8 @@ export function RuleDrawer({ ledger }: { ledger: LedgerContext }) {
   const group = ownerUnit?.grp ? groups[ownerUnit.grp] : undefined
   const who = owner === "army" ? "" : r.scope === "unit" && ownerUnit && group ? `${ownerUnit.nm} and the rest of ${group.short}` : ownerUnit?.nm ?? ""
   const mark = r.mark ? availableMarks(units, rules).find((m) => m.key === r.mark) : undefined
+  // a condition the modifier bar sets has no switch here either: there's one place to set it
+  const fromBar = BAR_CONDITIONS.find(([k]) => k === r.cond)
 
   return (
     <aside className="drawer" aria-live="polite">
@@ -99,7 +103,13 @@ export function RuleDrawer({ ledger }: { ledger: LedgerContext }) {
             <Toggle big action={action} field="on" fields={{ intent: "rule-switch", key }} checked={st !== "off"}>
               Count it in the damage maths
             </Toggle>
-            {r.cond ? (
+            {r.cond && fromBar ? (
+              <p className="hint">
+                {unitFlags(ownerUnit, opts)[r.cond]
+                  ? `${fromBar[1]}: on, from the modifier bar.`
+                  : `${fromBar[1]}: off, so the rule is idle. ${fromBar[2]}`}
+              </p>
+            ) : r.cond ? (
               <Toggle big action={action} fields={{ intent: "flag", key: r.cond }} checked={!!opts.flags[r.cond]}>
                 {r.condNm ?? r.cond}
                 <small>{opts.flags[r.cond] ? "On: the rule is changing the numbers now." : "Off: the rule is idle in every matchup."}</small>

@@ -376,3 +376,55 @@ describe("Orks", () => {
     expect(ruleState(rules["mob-handed-brutality"], "nobz", "mob-handed-brutality", opts({ charged: false }))).toBe("idle")
   })
 })
+
+describe("half range, set in the modifier bar", () => {
+  // Bladestorm, as the live library has it (drafted through save_rule)
+  const bladestorm: Rule = {
+    nm: "Bladestorm",
+    src: "Datasheet",
+    dmg: true,
+    scope: "unit",
+    cond: "halfrange",
+    condNm: "Target is within half range",
+    txt: "",
+    fx: [{ phase: "ranged", when: "halfrange", grant: { sus: 1 } }]
+  }
+  const book: RuleBook = { ...rules, bladestorm }
+  const asurmen = unit("asurmen", { grp: "A", role: "Leader", models: 1 })
+  const avengers = unit("avengers", { grp: "A", role: "Bodyguard", rules: ["bladestorm"], w: [gun({ kw: { rf: 1 } }), blade()] })
+  const others = unit("others", { w: [gun({ kw: { rf: 1 } })] })
+  const all = [asurmen, avengers, others]
+  const half = (scope: string) => opts({}, { [scope]: { ...MOD0, half: true } })
+  const find = (u: Unit, o: Opts, weapon = "Gun") => attackUnit(u, target(), o, { rules: book, units: all }).rows.find((r) => r.w.nm.endsWith(weapon))!
+  const sus = (u: Unit, o: Opts, weapon?: string) => find(u, o, weapon).susExtra ?? 0
+
+  it("wakes a rule that waits for it and Rapid Fire together, for the units it's set on", () => {
+    expect(sus(avengers, opts())).toBe(0)
+    for (const scope of ["all", "grp-A", "avengers"]) {
+      expect(sus(avengers, half(scope)), scope).toBeGreaterThan(0)
+      expect(find(avengers, half(scope)).attacks, scope).toBe(15)
+    }
+    expect(sus(avengers, half("all"), "Blade")).toBe(0)
+    // the leader shares the rule, but only where the setting reaches the leader too
+    expect(sus(asurmen, half("grp-A"))).toBeGreaterThan(0)
+    expect(sus(asurmen, half("avengers"))).toBe(0)
+    expect(sus(avengers, half("others"))).toBe(0)
+  })
+
+  it("works weapon by weapon when the attached unit is one row", () => {
+    const row = attackerList(all, { combine: true }).find((u) => u.id === "grp-A")!
+    const extra = (o: Opts, weapon: string) => attackUnit(row, target(), o, { rules: book, units: all }).rows.find((r) => r.w.nm === weapon)!.susExtra ?? 0
+    expect(extra(half("grp-A"), "asurmen: Gun")).toBeGreaterThan(0)
+    expect(extra(half("grp-A"), "avengers: Gun")).toBeGreaterThan(0)
+    expect(extra(half("avengers"), "avengers: Gun")).toBeGreaterThan(0)
+    expect(extra(half("avengers"), "asurmen: Gun")).toBe(0)
+  })
+
+  it("has no switch of its own, and one left on from before does nothing", () => {
+    expect(situations(all, book).map((s) => s.key)).not.toContain("halfrange")
+    expect(sus(avengers, opts({ halfrange: true }))).toBe(0)
+    expect(ruleState(bladestorm, "avengers", "bladestorm", opts({ halfrange: true }), avengers)).toBe("idle")
+    expect(ruleState(bladestorm, "avengers", "bladestorm", half("others"), avengers)).toBe("idle")
+    expect(ruleState(bladestorm, "avengers", "bladestorm", half("grp-A"), avengers)).toBe("on")
+  })
+})

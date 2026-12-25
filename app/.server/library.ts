@@ -4,7 +4,7 @@
  * is an error with its path rather than a clause that silently does nothing.
  */
 import { Effect, Schema } from "effect"
-import { SITUATION } from "~/domain/options"
+import { CONDITIONS } from "~/domain/options"
 import { Fx, Rule, RuleStatus } from "~/domain/schema"
 import { type RuleEntry, Rules } from "./repos/Rules"
 
@@ -67,7 +67,7 @@ export const saveRule = Effect.fn("saveRule")(function*(id: string, edit: RuleEd
 
   // a condition other rules already wait for keeps their label, so the switch reads the same everywhere
   const cond = edit.cond ?? was?.cond ?? ""
-  const builtIn = SITUATION.find(([k]) => k === cond)
+  const builtIn = CONDITIONS.find(([k]) => k === cond)
   const others = cond ? (yield* rules.all).find((e) => e.id !== id && e.rule.cond === cond)?.rule : undefined
   const sameCond = !!cond && was?.cond === cond
   const condNm = !cond ? undefined : builtIn ? builtIn[1] : edit.condNm || others?.condNm || (sameCond ? was?.condNm : undefined) || cond

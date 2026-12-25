@@ -11,7 +11,7 @@ import { saveRule } from "~/.server/library"
 import { Rules } from "~/.server/repos/Rules"
 import { run } from "~/.server/runtime"
 import { EffectEditor } from "~/components/effect-editor"
-import { SITUATION } from "~/domain/options"
+import { CONDITIONS } from "~/domain/options"
 import { isOwner, useViewer } from "~/viewer"
 import type { Route } from "./+types/library.rule"
 
@@ -21,7 +21,7 @@ export async function loader({ params }: Route.LoaderArgs) {
     const entry = yield* rules.get(params.ruleId)
     // conditions other rules already wait for, so a new rule can share one instead of inventing a second key
     const all = yield* rules.all
-    const known = new Map<string, string>(SITUATION.map(([k, l]) => [k, l]))
+    const known = new Map<string, string>(CONDITIONS.map(([k, l]) => [k, l]))
     for (const e of all) if (e.rule.cond && !known.has(e.rule.cond)) known.set(e.rule.cond, e.rule.condNm ?? e.rule.cond)
     const conditions = [...known].map(([key, label]) => ({ key, label }))
     // an effect can also wait for a mark
@@ -93,7 +93,7 @@ export const meta: Route.MetaFunction = ({ data }) => [{ title: `${data?.entry.r
 export default function RuleEditor({ loaderData, actionData }: Route.ComponentProps) {
   const { entry, conditions, switches } = loaderData
   const r = entry.rule
-  const customCond = !!r.cond && !SITUATION.some(([k]) => k === r.cond)
+  const customCond = !!r.cond && !CONDITIONS.some(([k]) => k === r.cond)
   const navigation = useNavigation()
   const owner = isOwner(useViewer())
   const saving = navigation.state !== "idle" && navigation.formMethod === "POST"

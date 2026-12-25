@@ -20,7 +20,7 @@ import { CLAUSE, describeRule, FIELD_KEYS, type FieldInput, type FieldSpec, FX_H
 import { unitPts } from "~/domain/engine"
 import { keywordText } from "~/domain/keywords"
 import { allAttackers, attack, availableMarks, availableOrders, type Ledger, matrix, situations } from "~/domain/ledger"
-import { applyIntent, defaultOpts, type OptsIntent, SITUATION } from "~/domain/options"
+import { applyIntent, BAR_CONDITIONS, CONDITIONS, defaultOpts, type OptsIntent, SITUATION } from "~/domain/options"
 import type { ArmyList, Mod, Opts, Rule, RuleBook, Target, Unit } from "~/domain/schema"
 import { norm as nameKey, slug } from "~/domain/text"
 import { saveRule } from "../library"
@@ -150,7 +150,8 @@ function optionsFor(l: Loaded, a: Args): Opts {
 
 /** The options in a line, so the agent can see what it scored under. */
 function describeOptions(l: Loaded, o: Opts): string {
-  const on = Object.entries(o.flags).filter(([, v]) => v).map(([k]) => k)
+  // what the modifier bar sets isn't a switch, so one sent as a switch did nothing and isn't reported as on
+  const on = Object.entries(o.flags).filter(([k, v]) => v && !BAR_CONDITIONS.some(([b]) => b === k)).map(([k]) => k)
   const mods = Object.entries(o.mods).filter(([, m]) => Object.entries(m).some(([k, v]) => k !== "apply" && v !== undefined && v !== "" && v !== 0 && v !== false && v !== "off"))
   const name = (scope: string) => (scope === "all" ? "all units" : allAttackers({ units: l.list.units }).find((u) => u.id === scope)?.nm ?? scope)
   const modText = mods.map(([scope, m]) => `${name(scope)}: ${JSON.stringify(Object.fromEntries(Object.entries(m).filter(([, v]) => v !== undefined && v !== "" && v !== 0 && v !== false && v !== "off" && v !== "both")))}`)
@@ -199,7 +200,7 @@ const OPTIONS: Record<string, JsonSchema> = {
         rerollHits: { type: "string", enum: ["off", "ones", "all"] },
         rerollWounds: { type: "string", enum: ["off", "ones", "all"] },
         cover: { type: "boolean", description: "The target is in cover (ranged attacks: -1 BS)." },
-        halfRange: { type: "boolean", description: "Within half range (Melta, Rapid Fire)." },
+        halfRange: { type: "boolean", description: "Within half range (Melta, Rapid Fire, and rules that wait for it, like Bladestorm)." },
         rapidFire: { type: "integer", minimum: 0, maximum: 4, description: "Rapid Fire X for guns that lack it." },
         order: { type: "string", description: "An Order's id from get_list (Astra Militarum), e.g. take-aim; \"\" for none." }
       },
@@ -467,7 +468,7 @@ const SAVE_RULE_HELP = [
   "Save a rule's translation into the effect the damage engine applies, in the rules library. It's saved as a draft for the site's owner to verify on the rule's page, and it counts at once: every list with a rule of that name scores with it (lists match the library by name). Saving over a verified rule makes it a draft again.",
   "A rule changes damage when it changes attacks this unit makes, or attacks of units it buffs. Moving, scoring, saves, Feel No Pain and other protection don't: save those with changesDamage false. Stratagems are left out of the app on purpose.",
   "effects is a list of clauses. A clause reaches an attack when every one of its When fields matches; its Does fields are then added to the attack. Hit and wound modifiers from everything are summed and capped at ±1; characteristic changes (skill, s, ap, a, d) aren't capped; the strongest re-roll wins. A misspelt field is refused, with where it is.",
-  `Something the engine can't know from the profiles (a choice made in the game, the unit having charged, the target being below half strength) goes behind a condition: a switch on every list with the rule, and the rule idles while it's off. Built-in keys: ${SITUATION.map(([k, l]) => `${k} (${l})`).join(", ")}. A new key needs conditionLabel, and conditionHint helps. Reuse a key other rules wait for where it fits; get_list shows a list's switches.`,
+  `Something the engine can't know from the profiles (a choice made in the game, the unit having charged, the target being below half strength) goes behind a condition: a switch on every list with the rule, and the rule idles while it's off. Built-in keys: ${SITUATION.map(([k, l]) => `${k} (${l})`).join(", ")}. Built in too, but set unit by unit in the modifier bar rather than with a switch: ${BAR_CONDITIONS.map(([k, l]) => `${k} (${l})`).join(", ")}. A new key needs conditionLabel, and conditionHint helps. Reuse a key other rules wait for where it fits; get_list shows a list's switches.`,
   "A rule that's a choice of several (activate two of six blessings, pick one of three auras) lists them in switches, one per choice that changes damage, and each clause waits for its own with when: <key>. Choices that don't change damage are left out.",
   "A leader ability that works “while this model is leading a unit”, or on “models in this unit”, is shared: true, so it reaches the whole attached unit. A rule that marks an enemy unit for others (an Oath of Moment) sets mark; the effect that reads it uses when: <mark key>.",
   "After saving, check it: explain_matchup a unit with the rule against a target where it should matter (with its condition switched on) and read the weapon notes."
@@ -617,7 +618,7 @@ async function translatePrompt(caller: McpCaller, args: Readonly<Record<string, 
   const drafts = entries.filter((e) => used.has(e.id) && (e.status === "draft" || e.status === "todo") && wanted(e.rule.nm))
   const unitLine = (u: Unit) =>
     `- ${u.nm} (${(u.kw ?? []).join(", ").toLowerCase() || "no keywords"}): ${u.w.map((w) => `${w.nm} (${w.t === "r" ? "ranged" : "melee"})`).join(", ") || "no weapons"}`
-  const conditions = new Map<string, string>(SITUATION.map(([k, label]) => [k, `${label} (built in)`]))
+  const conditions = new Map<string, string>(CONDITIONS.map(([k, label]) => [k, `${label} (built in)`]))
   for (const e of entries) {
     if (e.rule.cond && !conditions.has(e.rule.cond)) conditions.set(e.rule.cond, `${e.rule.condNm ?? e.rule.cond} (for ${e.rule.nm})`)
     for (const s of e.rule.switches ?? []) if (!conditions.has(s.key)) conditions.set(s.key, `${s.label} (for ${e.rule.nm})`)

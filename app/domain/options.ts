@@ -7,7 +7,7 @@
  * browser applies the same function to pending submissions so the matrix
  * recalculates before the server has answered.
  */
-import { MOD0, modIsSet, ruleKey } from "./engine"
+import { HALF_RANGE, MOD0, modIsSet, ORDER, ruleKey } from "./engine"
 import type { Mod, Opts, Unit } from "./schema"
 
 /** Situation switches shown in the controls, in order. */
@@ -18,6 +18,15 @@ export const SITUATION: ReadonlyArray<readonly [key: string, label: string, hint
   ["char", "Target is a Character unit", "For rules that only work against Characters, like Assassins’ Eye or Trophy Taker."],
   ["selfObj", "Your unit is on an objective", "For rules that work while your unit holds an objective, like Deeds of Legend."]
 ]
+
+/** Conditions a rule can wait for that the modifier bar sets, unit by unit, so they have no switch: key, label, where to set it. */
+export const BAR_CONDITIONS: ReadonlyArray<readonly [key: string, label: string, hint: string]> = [
+  [ORDER, "Under an Order", "Give the unit an Order in the modifier bar."],
+  [HALF_RANGE, "Target is within half range", "Turn on Half range in the modifier bar."]
+]
+
+/** Every condition the app has built in. Any other comes from the rules that wait for it. */
+export const CONDITIONS = [...SITUATION, ...BAR_CONDITIONS]
 
 export const ACCOUNTING: ReadonlyArray<readonly [key: "enh" | "cap", label: string, hint: string]> = [
   ["enh", "Count enhancement points", "Enhancements raise the cost you divide by."],
