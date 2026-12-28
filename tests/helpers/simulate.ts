@@ -17,16 +17,18 @@ export function simulate(rows: ReadonlyArray<AttackRow>, t: Target, trials: numb
   const out = new Float64Array(t.N * t.W + 1)
   for (let i = 0; i < trials; i++) {
     let left = t.N * t.W
-    const strike = (d: number) => {
+    const strike = (c: AttackChances, damage: number) => {
       const onModel = ((left - 1) % t.W) + 1
+      let d = 0
+      for (let i = 0; i < damage; i++) if (Math.random() < c.fnp) d++
       left = d >= onModel ? left - onModel : left - d
     }
     const toSave = (c: AttackChances) => {
-      if (left && Math.random() < c.unsaved) strike(pick(c.damage))
+      if (left && Math.random() < c.unsaved) strike(c, pick(c.damage))
     }
     const toWound = (c: AttackChances) => {
       const r = Math.random()
-      if (r < c.mortal) strike(pick(c.mortalDamage))
+      if (r < c.mortal) strike(c, pick(c.mortalDamage))
       else if (r < c.mortal + c.wound) toSave(c)
     }
     for (const row of order) {

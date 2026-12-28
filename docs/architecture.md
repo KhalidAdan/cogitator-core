@@ -11,7 +11,7 @@ app/
     ledger.ts          view model: matrix, findings, rule-chip states, heat colours
     bands.ts           coverage by toughness band, built from the matrix
     clear.ts           how much of a target one activation clears and how often it wipes it, attack by attack
-    spread.ts          the chance of every result one activation can have, and the range most of them fall in, from the same odds
+    spread.ts          the chance of every result one activation can have, the range most of them fall in, and the overkill past a wipe, from the same odds
     book.ts            the rule book a list is scored with: the library, with the list's own rules over it, matched by name
     options.ts         defaults, presets, and the intent reducer for option changes
     keywords.ts        weapon ability strings ↔ the engine's kw object
@@ -164,7 +164,7 @@ The `wh_*` tables, the loader and the change report are all generated from one r
 | `fx.test.ts` | the effect vocabulary's words and help, and how clauses from the bar, rules and core abilities combine |
 | `domain.test.ts` | option intents, the matrix and findings (including the handoff's headline numbers), keywords, effect descriptions |
 | `clear.test.ts` | the clear matrix: small cases by hand, against the matrix's averages, and against a simulation |
-| `spread.test.ts` | the dice spread: against the binomial, the clear matrix on the whole reference list, and a simulation result by result |
+| `spread.test.ts` | the dice spread and its overkill: against the binomial, the clear matrix on the whole reference list, and a simulation result by result |
 | `db.test.ts` | migrations, seed (and upgrading an older database, which drops the lists that used to ship), repositories, typed errors |
 | `mfm.test.ts` | the Field Manual reader and parser, version comparison, and pricing lists from it (against the saved pages when present) |
 | `wahapedia.test.ts` | the CSV dialect, the change report, points tiers; and against the real export: loading, diffing, datasheet queries, the list check, rule linking |

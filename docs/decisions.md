@@ -651,6 +651,18 @@ You like how Warphammer runs a fight a million times and shows the two standard 
 
 The MCP tools don't show it, as with the clear matrix.
 
+### D-69. Overkill bars on the dice spread (28 December, your call)
+
+Deathwing Terminators into a Predator Annihilator looked wrong: a smooth curve up to 10 wounds, then 44% on 11. The odds were right. The tank has 11 wounds, so everything that would have done more landed on the last bar.
+
+- **The curve now carries on past the kill.** The last bar is the chance of destroying exactly all of it (9%), and outlined bars under it show the overkill (35%). The same attacks go into a target with more wounds, or more models for a squad (`overkillOf` in `spread.ts`). Nothing below the kill changes, and the bars still add up to the wipe chance.
+- **The ranges, average and deviation don't count overkill.** They describe what comes off the table.
+- **The bars stop once under 1% of results are left,** and the last one holds the rest ("21 or more"). Where the overkill comes to under 1%, there are no extra bars.
+- **One hit counts for no more than one model's wounds,** as in the rest of the maths, so a single hit bigger than the whole target adds a little less overkill than it might.
+- **Only the matchup on show is worked out,** usually in under a millisecond, in the browser like the rest.
+
+The simulator the tests use now rolls Feel No Pain, which it had skipped; the exact odds already had it.
+
 ---
 
 ## Things I chose not to do

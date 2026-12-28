@@ -3,8 +3,8 @@ import { useMemo, useRef } from "react"
 import { Link, useNavigate, useSearchParams } from "react-router"
 import { chance, f1, plural, useLedger } from "~/components/ledger"
 import { phaseLabel, rows, unitSub } from "~/domain/ledger"
-import type { Target, Unit } from "~/domain/schema"
-import { pickAttacker, type Range, type Spread, spreadRows, type SpreadRow, swingiest, within } from "~/domain/spread"
+import type { Unit } from "~/domain/schema"
+import { type Outcome, overkillOf, pickAttacker, type Range, type Spread, spreadRows, type SpreadRow, swingiest, within } from "~/domain/spread"
 
 export default function SpreadView() {
   const ledger = useLedger()
@@ -107,7 +107,7 @@ export default function SpreadView() {
               {sel === swingy ? ", the matchup luck decides most" : ""}
             </span>
           </h3>
-          <Matchup u={u} t={sel.target} s={sel.spread} />
+          <Matchup u={u} row={sel} />
         </section>
       </div>
     </>
@@ -143,9 +143,23 @@ function Strip({ row: { target: t, spread: s }, to, selected, onPick }: { row: S
   )
 }
 
-function Matchup({ u, t, s }: { u: Unit; t: Target; s: Spread }) {
-  const peak = Math.max(...s.outcomes.map((o) => o.chance))
+function Matchup({ u, row }: { u: Unit; row: SpreadRow }) {
+  const { target: t, spread: s } = row
+  const over = useMemo(() => overkillOf(row.weapons, row.target, row.spread), [row])
+  // with the overkill drawn past it, the wipe's own bar is only the results that just manage it
+  const upTo = over ? s.outcomes.map((o) => (o.gone === s.of ? { ...o, chance: over.exact } : o)) : s.outcomes
+  const peak = Math.max(...[...upTo, ...(over?.outcomes ?? [])].map((o) => o.chance))
   const name = (gone: number) => (gone === 0 ? "None" : gone === s.of ? `All ${s.of}` : String(gone))
+  const result = (o: Outcome, label: string, look?: string) => (
+    <tr key={o.gone} className={look}>
+      <th scope="row">{label}</th>
+      <td className="bar">
+        <span style={{ width: `${(o.chance / peak) * 100}%` }} />
+      </td>
+      <td className="r">{chance(o.chance)}</td>
+      <td className="r more">{chance(o.orMore)}</td>
+    </tr>
+  )
   return (
     <>
       <div className="cards spread">
@@ -167,6 +181,7 @@ function Matchup({ u, t, s }: { u: Unit; t: Target; s: Spread }) {
       <table className="odds">
         <caption>
           Chance of each result when {u.nm} {u.combined ? "attack" : "attacks"} {t.nm}. Pale bars are the results outside 19 in 20.
+          {over ? " Outlined bars are overkill, and count towards the wipe." : ""}
         </caption>
         <thead>
           <tr>
@@ -180,17 +195,19 @@ function Matchup({ u, t, s }: { u: Unit; t: Target; s: Spread }) {
           </tr>
         </thead>
         <tbody>
-          {s.outcomes.map((o) => (
-            <tr key={o.gone} className={within(o.gone, s.wide) ? "" : "out"}>
-              <th scope="row">{name(o.gone)}</th>
-              <td className="bar">
-                <span style={{ width: `${(o.chance / peak) * 100}%` }} />
-              </td>
-              <td className="r">{chance(o.chance)}</td>
-              <td className="r more">{chance(o.orMore)}</td>
-            </tr>
-          ))}
+          {upTo.map((o) => result(o, name(o.gone), within(o.gone, s.wide) ? undefined : "out"))}
         </tbody>
+        {over && (
+          <tbody className="over">
+            <tr>
+              <th scope="rowgroup" colSpan={4}>
+                Overkill, if it had more {counted(s, 2)} to lose
+              </th>
+            </tr>
+            {over.outcomes.map((o) => result(o, String(o.gone)))}
+            {over.rest && result(over.rest, `${over.rest.gone} or more`)}
+          </tbody>
+        )}
       </table>
     </>
   )

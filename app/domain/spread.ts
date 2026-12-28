@@ -67,14 +67,20 @@ function middle(chances: ReadonlyArray<number>, tail: number): Range {
   return { lo, hi }
 }
 
-export function spreadOf(weapons: ReadonlyArray<AttackRow>, t: Pick<Target, "N" | "W">): Spread {
-  const left = leftOf(weapons, t)
+/** The chance of each result, by how many models (or wounds) are gone. */
+function tally(weapons: ReadonlyArray<AttackRow>, t: Pick<Target, "N" | "W">): Array<number> {
   const squad = t.N > 1
   const of = squad ? t.N : t.W
   const chances = new Array<number>(of + 1).fill(0)
-  left.forEach((pr, wounds) => {
+  leftOf(weapons, t).forEach((pr, wounds) => {
     chances[of - (squad ? Math.ceil(wounds / t.W) : wounds)] += pr * 100
   })
+  return chances
+}
+
+export function spreadOf(weapons: ReadonlyArray<AttackRow>, t: Pick<Target, "N" | "W">): Spread {
+  const chances = tally(weapons, t)
+  const of = chances.length - 1
   const outcomes: Array<Outcome> = []
   let orMore = 0
   for (let gone = of; gone >= 0; gone--) {
@@ -84,7 +90,7 @@ export function spreadOf(weapons: ReadonlyArray<AttackRow>, t: Pick<Target, "N" 
   }
   const mean = chances.reduce((s, c, gone) => s + (c / 100) * gone, 0)
   return {
-    counts: squad ? "model" : "wound",
+    counts: t.N > 1 ? "model" : "wound",
     of,
     outcomes,
     mean,
@@ -95,19 +101,64 @@ export function spreadOf(weapons: ReadonlyArray<AttackRow>, t: Pick<Target, "N" 
   }
 }
 
+/** What a wipe is made of: the results that just do it, and the ones with something to spare. */
+export interface Overkill {
+  /** Chance of destroying exactly all of it. */
+  readonly exact: number
+  /** One per result past that, had the target had more to lose. With `exact` and `rest` they add up to the wipe. */
+  readonly outcomes: ReadonlyArray<Outcome>
+  /** The end of the curve, too unlikely to go through one by one: this many or more. */
+  readonly rest?: Outcome
+}
+
+/** Percentage of results at which the overkill is cut short. */
+const OVERKILL_TAIL = 1
+
+/**
+ * Where the curve goes past a wipe, or nothing if it hardly does.
+ *
+ * A target can't lose more than it has, so every result that would have done
+ * more lands on "all of it", and a wipe towers over the curve it belongs to.
+ * Here the same attacks go on into a target with more models, or one model with
+ * more wounds. Up to the wipe nothing changes. A single hit still counts for no
+ * more than the real model's wounds.
+ */
+export function overkillOf(weapons: ReadonlyArray<AttackRow>, t: Pick<Target, "N" | "W">, s: Spread): Overkill | undefined {
+  if (s.wipe < OVERKILL_TAIL) return undefined
+  let chances: Array<number>
+  let room = 1
+  do {
+    room *= 2
+    chances = tally(weapons, t.N > 1 ? { N: t.N * room, W: t.W } : { N: 1, W: t.W * room })
+  } while (chances[chances.length - 1] >= OVERKILL_TAIL)
+  const past: Array<Outcome> = []
+  let rest: Outcome | undefined
+  let orMore = 0
+  for (let gone = chances.length - 1; gone > s.of; gone--) {
+    orMore += chances[gone]
+    if (orMore >= OVERKILL_TAIL) past.unshift({ gone, chance: chances[gone], orMore })
+    else if (orMore > 0) rest = { gone, chance: orMore, orMore }
+  }
+  return past.length ? { exact: chances[s.of], outcomes: past, rest } : undefined
+}
+
 export const within = (n: number, r: Range): boolean => n >= r.lo && n <= r.hi
 
 // ---------- the view ----------
 
 export interface SpreadRow {
   readonly target: Target
+  readonly weapons: ReadonlyArray<AttackRow>
   readonly spread: Spread
 }
 
 /** One unit into every benchmark target, the ones it clears the most of first. */
 export const spreadRows = (l: Ledger, u: Unit): Array<SpreadRow> =>
   l.targets
-    .map((target) => ({ target, spread: spreadOf(attack(l, u, target).rows, target) }))
+    .map((target) => {
+      const weapons = attack(l, u, target).rows
+      return { target, weapons, spread: spreadOf(weapons, target) }
+    })
     .sort((a, b) => b.spread.mean / b.spread.of - a.spread.mean / a.spread.of)
 
 /** The matchup the dice decide the most: the widest standard deviation, as a share of the target. */

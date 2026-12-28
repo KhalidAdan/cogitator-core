@@ -5,7 +5,7 @@ import { attackUnit } from "~/domain/engine"
 import { attack, rows } from "~/domain/ledger"
 import { defaultOpts } from "~/domain/options"
 import type { RuleBook, Target, Unit, Weapon } from "~/domain/schema"
-import { pickAttacker, spreadOf, spreadRows, swingiest } from "~/domain/spread"
+import { overkillOf, pickAttacker, spreadOf, spreadRows, swingiest } from "~/domain/spread"
 import seed from "~/.server/seed/poc-seed.json"
 import { pocBurningV2 } from "./helpers/poc"
 import { simulate } from "./helpers/simulate"
@@ -14,9 +14,17 @@ import { simulate } from "./helpers/simulate"
 const lands = 5 / 6
 const weapon = (over: Partial<Weapon> = {}): Weapon => ({ nm: "Gun", t: "r", n: 1, A: 2, sk: 3, S: 12, AP: 0, D: 1, kw: { torrent: 1 }, ...over })
 const target = (over: Partial<Target> = {}): Target => ({ id: "t", nm: "Target", pts: 100, T: 2, Sv: 7, inv: 0, W: 1, N: 1, fnp: 0, dr: 0, kw: "INFANTRY", cls: "inf", ...over })
-const spread = (w: Array<Weapon>, t: Target) => {
+const fire = (w: Array<Weapon>, t: Target) => {
   const u = { id: "u", nm: "Unit", pts: 100, models: 1, kw: [], rules: [], w } as unknown as Unit
-  return spreadOf(attackUnit(u, t, defaultOpts(), { rules: {}, units: [] }).rows, t)
+  return attackUnit(u, t, defaultOpts(), { rules: {}, units: [] }).rows
+}
+const spread = (w: Array<Weapon>, t: Target) => spreadOf(fire(w, t), t)
+const overkill = (w: Array<Weapon>, t: Target) => overkillOf(fire(w, t), t, spread(w, t))
+/** Chance of `k` out of `n` attacks landing, as a percentage. */
+const landing = (k: number, n: number) => {
+  let pr = 100 * lands ** k * (1 - lands) ** (n - k)
+  for (let i = 0; i < k; i++) pr = (pr * (n - i)) / (i + 1)
+  return pr
 }
 
 describe("the spread of one matchup", () => {
@@ -66,6 +74,47 @@ describe("the spread of one matchup", () => {
   })
 })
 
+describe("overkill", () => {
+  it("opens up the wipe into the curve it was cut from", () => {
+    // 20 attacks into 14 W1 models: 14 to 20 all land on "all of it" until there is more to lose
+    const guns = [weapon({ A: 20 })]
+    const t = target({ N: 14 })
+    const over = overkill(guns, t)!
+    expect(over.exact).toBeCloseTo(landing(14, 20), 8)
+    expect(over.outcomes.map((o) => o.gone)).toEqual([15, 16, 17, 18, 19, 20])
+    for (const o of over.outcomes) expect(o.chance).toBeCloseTo(landing(o.gone, 20), 8)
+    expect(over.rest).toBeUndefined()
+    expect(over.exact + over.outcomes[0].orMore).toBeCloseTo(spread(guns, t).wipe, 8)
+  })
+
+  it("adds wounds to a single model and models to a squad", () => {
+    // three D2 hits do 6 to a lone W4 model, but in a W4 squad they kill one and damage the next
+    const guns = [weapon({ A: 3, D: 2 })]
+    const one = overkill(guns, target({ W: 4 }))!
+    expect(one.outcomes.map((o) => o.gone)).toEqual([5, 6])
+    expect(one.outcomes[0].chance).toBe(0)
+    expect(one.outcomes[1].chance).toBeCloseTo(landing(3, 3), 8)
+    expect(overkill(guns, target({ N: 2, W: 2 }))!.outcomes.map((o) => o.gone)).toEqual([3])
+  })
+
+  it("folds the unlikely end of the curve into one result", () => {
+    const over = overkill([weapon({ A: 60 })], target({ N: 45 }))!
+    const last = over.outcomes[over.outcomes.length - 1]
+    expect(last.orMore).toBeGreaterThanOrEqual(1)
+    expect(over.rest!.gone).toBe(last.gone + 1)
+    expect(over.rest!.chance).toBeLessThan(1)
+    expect(last.chance + over.rest!.chance).toBeCloseTo(last.orMore, 8)
+  })
+
+  it("is left out where there's next to none", () => {
+    expect(overkill([], target({ N: 5 }))).toBeUndefined()
+    // enough to wipe it, and never more
+    expect(overkill([weapon({ A: 2 })], target({ N: 2 }))).toBeUndefined()
+    // six in a row to wipe it, about one time in three, and D1 hits stop there
+    expect(overkill([weapon({ A: 6 })], target({ W: 6 }))).toBeUndefined()
+  })
+})
+
 describe("the view, on the reference list", () => {
   const list = pocBurningV2() as unknown as { units: Array<Unit>; rules: RuleBook; groups: Record<string, { nm: string; short: string }> }
   const targets = seed.targets as unknown as Array<Target>
@@ -88,6 +137,35 @@ describe("the view, on the reference list", () => {
       }
     }
   })
+
+  it("splits every wipe into overkill without changing it", () => {
+    let split = 0
+    for (const u of units) {
+      for (const { target: t, weapons, spread: s } of spreadRows(ledger, u)) {
+        const over = overkillOf(weapons, t, s)
+        if (!over) continue
+        split++
+        const parts = [...over.outcomes, ...(over.rest ? [over.rest] : [])]
+        expect(over.exact + parts.reduce((sum, o) => sum + o.chance, 0)).toBeCloseTo(s.wipe, 6)
+        expect(parts.map((o) => o.gone)).toEqual(parts.map((_, i) => s.of + 1 + i))
+      }
+    }
+    expect(split).toBeGreaterThan(50)
+  })
+
+  for (const id of ["predator", "terminators", "mutalith"]) {
+    it(`matches a simulation past the wipe of ${id}`, () => {
+      const t = targets.find((x) => x.id.includes(id))!
+      const weapons = attack(ledger, yriel, t).rows
+      const over = overkillOf(weapons, t, spreadOf(weapons, t))!
+      const more = t.N > 1 ? { ...t, N: t.N * 8 } : { ...t, W: t.W * 8 }
+      const of = t.N > 1 ? more.N : more.W
+      const rolled = new Array<number>(of + 1).fill(0)
+      simulate(weapons, more, 200_000).forEach((share, wounds) => (rolled[of - (t.N > 1 ? Math.ceil(wounds / t.W) : wounds)] += share * 100))
+      expect(Math.abs(over.exact - rolled[t.N > 1 ? t.N : t.W])).toBeLessThan(0.6)
+      for (const o of over.outcomes) expect(Math.abs(o.chance - rolled[o.gone])).toBeLessThan(0.6)
+    })
+  }
 
   for (const id of ["terminators", "assault-terminators", "cadians"]) {
     it(`matches a simulation of Yriel and his Voidscarred into ${id}, result by result`, () => {
