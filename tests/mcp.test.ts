@@ -461,7 +461,7 @@ describe("translating rules", () => {
 describe("the owner's tools", () => {
   it("are offered to the owner only, and refused to anyone else", async () => {
     const names = (await owner.listTools()).tools.map((t) => t.name)
-    expect(names.slice(6)).toEqual(["save_rule", "usage_report", "check_for_updates", "manage_accounts"])
+    expect(names.slice(6)).toEqual(["save_rule", "outdated_core_rules", "save_core_rule", "usage_report", "check_for_updates", "manage_accounts"])
     expect(owner.getInstructions()).toMatch(/usage_report/)
     await expect(client.callTool({ name: "usage_report", arguments: {} })).rejects.toThrow(/Unknown tool/)
   })

@@ -49,7 +49,7 @@ Everything from the POC, same views, same design:
 - **Rules matrix** with chips and the rule card
 - **Controls**: phase, attached units, the modifier bar per scope, situation, target marks, accounting, presets
 - **Import** from `.ros` / `.rosz` plus the optional text export, with a review step
-- Dark and light theme, mobile-first, no sideways page scroll at 390px
+- Dark and light theme (dark only since D-72), mobile-first, no sideways page scroll at 390px
 
 New, from the roadmap:
 

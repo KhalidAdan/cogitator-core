@@ -1,7 +1,7 @@
-import "@fontsource/cormorant-garamond/latin-500.css"
-import "@fontsource/cormorant-garamond/latin-500-italic.css"
-import "@fontsource/cormorant-garamond/latin-600.css"
-import "@fontsource/cormorant-garamond/latin-700.css"
+import "@fontsource/chakra-petch/latin-500.css"
+import "@fontsource/ibm-plex-mono/latin-500.css"
+import "@fontsource/ibm-plex-sans/latin-400.css"
+import "@fontsource/ibm-plex-sans/latin-600.css"
 import "@fontsource/ibm-plex-sans-condensed/latin-400.css"
 import "@fontsource/ibm-plex-sans-condensed/latin-500.css"
 import "@fontsource/ibm-plex-sans-condensed/latin-600.css"
@@ -18,15 +18,12 @@ import {
   Outlet,
   Scripts,
   ScrollRestoration,
-  useFetcher,
   useNavigation,
   useRouteLoaderData
 } from "react-router"
 import { getViewer } from "~/.server/auth/auth"
 import { run } from "~/.server/runtime"
 import { noteUsage } from "~/.server/usage"
-import { readTheme } from "~/.server/theme"
-import { nextTheme, type Theme } from "~/theme"
 import { isOwner, type Viewer, viewerContext } from "~/viewer"
 import type { Route } from "./+types/root"
 
@@ -63,13 +60,11 @@ export const middleware: Route.MiddlewareFunction[] = [
   }
 ]
 
-export async function loader({ request, context }: Route.LoaderArgs) {
-  return { theme: await readTheme(request), viewer: context.get(viewerContext) }
-}
+export const loader = ({ context }: Route.LoaderArgs) => ({ viewer: context.get(viewerContext) })
 
-// the theme and who is signed in only change through these actions
+// who is signed in only changes through these actions
 export const shouldRevalidate = ({ formAction }: { formAction?: string }) =>
-  !!formAction && /\/(theme|sign-in|sign-out|setup)$/.test(new URL(formAction, "http://x").pathname)
+  !!formAction && /\/(sign-in|sign-out|setup)$/.test(new URL(formAction, "http://x").pathname)
 
 export const meta: Route.MetaFunction = () => [
   { title: "Cogitator Core" },
@@ -80,20 +75,19 @@ export const links: Route.LinksFunction = () => [{ rel: "icon", href: "/favicon.
 
 export function Layout({ children }: { children: React.ReactNode }) {
   const data = useRouteLoaderData<typeof loader>("root")
-  const fetcher = useFetcher<{ theme: Theme }>({ key: "theme" })
-  const pending = fetcher.formData?.get("theme")
-  const theme = (typeof pending === "string" ? pending : data?.theme ?? "auto") as Theme
   return (
-    <html lang="en" data-theme={theme === "auto" ? undefined : theme}>
+    <html lang="en">
       <head>
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+        <meta name="theme-color" content="#0d0e0e" />
         <Meta />
         <Links />
       </head>
       <body>
+        <Rings />
         <div className="wrap">
-          <TopBar theme={theme} viewer={data?.viewer ?? null} />
+          <TopBar viewer={data?.viewer ?? null} />
           {children}
           <footer className="credit">
             Datasheets and rules text are <a href="https://wahapedia.ru/wh40k11ed/the-rules/data-export" rel="noreferrer">powered by Wahapedia</a>;
@@ -110,8 +104,29 @@ export function Layout({ children }: { children: React.ReactNode }) {
   )
 }
 
-function TopBar({ theme, viewer }: { theme: Theme; viewer: Viewer | null }) {
-  const fetcher = useFetcher({ key: "theme" })
+/** Range rings, 6" apart, behind the top of every page. */
+function Rings() {
+  const ticks = Array.from({ length: 72 }, (_, i) => {
+    const [x, y] = [Math.cos((i * Math.PI) / 36), Math.sin((i * Math.PI) / 36)]
+    const at = (r: number) => `${(600 + r * x).toFixed(1)} ${(250 + r * y).toFixed(1)}`
+    return `M${at(i % 6 ? 410 : 400)}L${at(420)}`
+  })
+  return (
+    <svg className="rings" viewBox="0 0 760 300" preserveAspectRatio="xMaxYMid slice" aria-hidden="true">
+      {[1, 2, 3, 4].map((i) => (
+        <g key={i}>
+          <circle cx="600" cy="250" r={i * 105} />
+          <text x={594 - i * 84} y={242 - i * 63} textAnchor="end">
+            {`${i * 6}"`}
+          </text>
+        </g>
+      ))}
+      <path d={ticks.join("") + "M592 250h16M600 242v16"} />
+    </svg>
+  )
+}
+
+function TopBar({ viewer }: { viewer: Viewer | null }) {
   const navigation = useNavigation()
   return (
     <nav className="topbar" aria-label="Sections">
@@ -122,6 +137,11 @@ function TopBar({ theme, viewer }: { theme: Theme; viewer: Viewer | null }) {
         <NavLink to="/lists" prefetch="intent">Lists</NavLink>
         <NavLink to="/library" prefetch="intent">Rules library</NavLink>
         <NavLink to="/database" prefetch="intent">Database</NavLink>
+        {viewer ? (
+          <NavLink to="/rules" prefetch="intent">
+            Core rules
+          </NavLink>
+        ) : null}
         {isOwner(viewer) ? <NavLink to="/accounts">Accounts</NavLink> : null}
       </div>
       <span className={"busy" + (navigation.state === "idle" ? "" : " on")} aria-hidden="true" />
@@ -137,11 +157,6 @@ function TopBar({ theme, viewer }: { theme: Theme; viewer: Viewer | null }) {
           Sign in
         </Link>
       )}
-      <fetcher.Form method="post" action="/theme">
-        <button className="themebtn" type="submit" name="theme" value={nextTheme(theme)}>
-          Theme: {theme}
-        </button>
-      </fetcher.Form>
     </nav>
   )
 }

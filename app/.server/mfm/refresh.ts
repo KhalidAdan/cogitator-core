@@ -36,7 +36,7 @@ export interface RefreshResult {
 }
 
 // The site serves its app shell to anything, but answers plain clients more reliably with a browser-like agent.
-const USER_AGENT = "Mozilla/5.0 (compatible; cogitator-core/0.1; personal list analysis tool)"
+export const USER_AGENT = "Mozilla/5.0 (compatible; cogitator-core/0.1; personal list analysis tool)"
 
 const describe = (cause: unknown) => (cause instanceof Error ? cause.message : String(cause))
 

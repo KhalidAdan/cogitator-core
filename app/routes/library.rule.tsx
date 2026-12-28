@@ -140,7 +140,7 @@ export default function RuleEditor({ loaderData, actionData }: Route.ComponentPr
             </label>
             <label className="field">
               In plain words <span className="hint">shown on the rule card</span>
-              <textarea name="txt" rows={5} defaultValue={r.txt} style={{ fontFamily: "var(--sans)", fontSize: 14.5 }} />
+              <textarea name="txt" rows={5} defaultValue={r.txt} style={{ fontFamily: "var(--sans)", fontSize: 15 }} />
             </label>
             <h3 className="sh">
               Official wording <span>{entry.wh ? `from Wahapedia, snapshot #${entry.wh.snapshotId ?? "?"}` : "not linked"}</span>
@@ -154,7 +154,7 @@ export default function RuleEditor({ loaderData, actionData }: Route.ComponentPr
             )}
             <label className="field" style={{ marginTop: 18 }}>
               Notes
-              <textarea name="notes" rows={3} defaultValue={entry.notes} style={{ fontFamily: "var(--sans)", fontSize: 14.5 }} />
+              <textarea name="notes" rows={3} defaultValue={entry.notes} style={{ fontFamily: "var(--sans)", fontSize: 15 }} />
             </label>
           </section>
 

@@ -15,7 +15,7 @@ export const useLedger = () => useOutletContext<LedgerContext>()
 
 export const f1 = (n: number) => (Math.round(n * 10) / 10).toFixed(1)
 export const f2 = (n: number) => (Math.round(n * 100) / 100).toFixed(2)
-export const plural = (n: number, one: string, many = one + "s") => (n === 1 ? one : many)
+export { plural } from "~/domain/text"
 /** A chance, given as a percentage: never a flat 0 or 100 for something merely very likely or very unlikely. */
 export function chance(pc: number): string {
   if (pc <= 0) return "0%"

@@ -65,7 +65,7 @@ export default function Accounts({ loaderData, actionData }: Route.ComponentProp
         <div>
           <h2>Accounts</h2>
           <div className="meta">
-            Nobody can sign up: everyone with an account was added here. Friends can import lists and change their own; only you can
+            Nobody can sign up: everyone with an account was added here. Friends can read the core rules, and import lists and change their own; only you can
             refresh the database, edit the rules library and targets, and manage accounts.
           </div>
         </div>

@@ -25,13 +25,14 @@ export default [
     route(":ruleId", "routes/library.rule.tsx")
   ]),
 
+  // the core rules, summarised; only for people with an account
+  route("rules", "routes/rules.tsx"),
+
   ...prefix("database", [
     index("routes/database.tsx"),
     route("datasheets", "routes/database.datasheets.tsx"),
     route("datasheets/:datasheetId", "routes/database.datasheet.tsx")
   ]),
-
-  route("theme", "routes/theme.ts"),
 
   // accounts: no sign-up; the owner creates them (the first one through /setup)
   route("sign-in", "routes/sign-in.tsx"),

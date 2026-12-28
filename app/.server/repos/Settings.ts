@@ -32,3 +32,5 @@ export const SEED_VERSION = "seed_version"
 /** When the app last looked for updates, and how the Wahapedia half of that went (JSON). */
 export const UPDATES_CHECKED_AT = "updates_checked_at"
 export const WAHAPEDIA_CHECK = "wahapedia_check"
+/** The last look at the online core rules (JSON; see core-rules/official.ts). */
+export const CORE_RULES_CHECK = "core_rules_check"

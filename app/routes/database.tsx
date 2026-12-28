@@ -106,14 +106,14 @@ export default function Database({ loaderData }: Route.ComponentProps) {
       <fetcher.Form method="post" action="/database?index" className="presets" style={{ alignItems: "center" }}>
         {owner ? (
           <button className="btn primary" type="submit" name="intent" value="update" disabled={busy}>
-            {working === "update" ? "Checking the Field Manual and Wahapedia…" : "Check for updates"}
+            {working === "update" ? "Checking points, datasheets and core rules…" : "Check for updates"}
           </button>
         ) : null}
         <Link className="btn" to="/database/datasheets">
           Browse datasheets
         </Link>
         <span className="hint">
-          Last checked {when(status.checkedAt)}. {owner ? "The app also checks once a day by itself." : "The app checks both once a day by itself."}
+          Last checked {when(status.checkedAt)}. {owner ? "The app also checks once a day by itself." : "The app checks once a day by itself."}
         </span>
       </fetcher.Form>
       {fetcher.data && working === null ? <p className={`note ${fetcher.data.ok ? "" : "warn"}`}>{fetcher.data.message}</p> : null}

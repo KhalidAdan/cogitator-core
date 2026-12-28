@@ -9,6 +9,8 @@
  *   with a review status. Seeded from the POC, edited in the app.
  * - `targets`: the benchmark defenders.
  * - `settings`: small key/value store (active list…).
+ * - `core_rule_summaries`: core rules summaries saved over the ones that ship
+ *   with the app, each with a fingerprint of the official text it covers.
  * - `mfm_*`: points from the Munitorum Field Manual, per faction and version.
  * - `wh_*`: versioned snapshots of the Wahapedia data export. Every row carries
  *   its `snapshot_id`; columns are the export's own, stored as text.
@@ -263,5 +265,18 @@ export const migrations = {
     yield* sql`CREATE INDEX usage_at ON usage (at)`
     yield* sql`CREATE INDEX usage_user ON usage (user_id, at)`
     yield* sql`CREATE INDEX usage_visitor ON usage (visitor, at)`
+  }),
+  "0007_core_rules": Effect.gen(function*() {
+    const sql = yield* SqlClient.SqlClient
+    // core rules summaries rewritten since the ones that ship with the app (see .server/core-rules/summaries.ts)
+    yield* sql`
+      CREATE TABLE core_rule_summaries (
+        num TEXT PRIMARY KEY,
+        official TEXT,
+        data TEXT,
+        saved_by TEXT NOT NULL,
+        saved_at TEXT NOT NULL
+      )
+    `
   })
 }

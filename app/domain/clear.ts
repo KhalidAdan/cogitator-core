@@ -149,7 +149,7 @@ export function clearOf(weapons: ReadonlyArray<AttackRow>, t: Pick<Target, "N" |
   return { cleared: (t.N === 1 ? wounds / (size - 1) : models / t.N) * 100, wipe: state[0] * 100, models }
 }
 
-/** Cell colour: gold for a target it clears more often than not, then jade and a tint by how much it clears. */
+/** Cell colour: bone for a target it clears more often than not, then green and a dark green by how much it clears. */
 export const clearHeat = (c: Clear): Heat => heat(Math.round(c.wipe) >= WIPES ? 100 + (c.wipe - WIPES) * 1.84 : Math.min(99, c.cleared))
 
 /** Clears it more often than not, judged by the whole number shown. */

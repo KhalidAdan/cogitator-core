@@ -34,12 +34,13 @@ app/
     seed/              first-run data: the POC's library and targets, plus rules translated since (library.ts); no lists
     importer/          roster (.ros/.rosz) and text-export parser, and the context it reads them with (library, wargear swaps, twin weapons, enhancement weapons)
     wahapedia/         the data export: tables, csv, remote (read from wahapedia.ru), Snapshots, diff, queries, check, sync, swaps (which weapon an option replaces), twins (weapons both ranged and melee under one name), enhancement-weapons (the weapons enhancements give, which the export leaves out)
+    core-rules/        the core rules summaries (rules.txt) and their reader (book), the check for which official rules changed (official, written-from.json), and the summaries saved since (summaries)
     mfm/               points from the Munitorum Field Manual: flight, parse, store, refresh, factions
     node/              Node only, never imported by the app: downloading test data to disk
 
   routes/            React Router route modules: loader, action, component
   components/        controls, rule chips and card, the rule editor's effect clauses, shared hooks
-  root.tsx           document shell, theme, who's signed in (middleware), request logging, error boundary
+  root.tsx           document shell, who's signed in (middleware), request logging, error boundary
   viewer.ts          who is looking and what they may do; shared by server and pages
   entry.server.tsx   server rendering with web streams, for Workers
   routes.ts          the route table
@@ -47,7 +48,7 @@ app/
 workers/app.ts       the Cloudflare Worker, and the Durable Object that holds the database and runs the app
 workers/moved.ts     sends links to the app's old address (khld.dev/cogitator-core) to the new one
 wrangler.jsonc       what gets deployed: Worker, Durable Object, its address on khld.dev (see cloudflare.md)
-scripts/             wahapedia:fetch and mfm:fetch (test data), poc-export
+scripts/             wahapedia:fetch and mfm:fetch (test data), core-rules:fetch (which official rules differ from the summaries), poc-export
 tests/               engine parity, importer parity, database, Wahapedia pipeline, domain, your rosters
 kill-ledger/         the POC, untouched; the tests' oracle
 data/                downloaded exports and Field Manual pages for the tests (git-ignored)
@@ -115,13 +116,13 @@ Other places Effect earns its keep:
 | Generated route types (`./+types/…`) | every route module |
 | Nested layout with shared data via `<Outlet context>` | `routes/list.tsx` and its six children |
 | Loaders and actions | every route; resource route for the JSON download |
-| Fetchers and optimistic UI | option controls, theme, target editor, database fetch, rule sync |
-| `shouldRevalidate` | the list layout and the root |
+| Fetchers and optimistic UI | option controls, target editor, database fetch, rule sync |
+| `shouldRevalidate` | the list layout, the Core rules page and the root |
 | Middleware (`v8_middleware`) | request logging in `root.tsx` |
 | Search params as state | rule card, selected matchup, edit mode, searches |
 | `prefetch="intent"` | tabs and matrix links |
 | Pending UI (`useNavigation`, fetcher state) | buttons, the busy dot in the top bar |
-| Cookies | theme, so the server renders the right palette |
+| Cookies | the signed-in session |
 | `meta`, `links`, `ErrorBoundary`, `ScrollRestoration`, `preventScrollReset` | throughout |
 | `.server` module boundary | all server code |
 | Multipart form upload | roster import |
@@ -139,7 +140,8 @@ SQLite: the Durable Object's own storage on Cloudflare, and an in-memory `node:s
 | `list_units` | one row per unit: the current document and the as-imported one (`base`), plus `datasheet_id` once matched |
 | `rules` | the rules library: the rule document, review status, faction, notes, the seeded original, and the linked official text with its hash |
 | `targets` | the benchmark defenders |
-| `settings` | key/value: seed version, the last check for updates |
+| `core_rule_summaries` | core rules summaries saved through the MCP, over the ones in rules.txt, each with the hash of the official text it was written from |
+| `settings` | key/value: seed version, the last check for updates, the last look at the official core rules (titles and hashes, not text) |
 | `pending_imports` | uploaded rosters awaiting review |
 | `user`, `session`, `account`, `verification` | better-auth's accounts and sessions |
 | `jwks`, `oauth*` (7 tables) | better-auth's OAuth server for MCP clients: signing keys, clients, resources, tokens, consents |
@@ -163,6 +165,7 @@ The `wh_*` tables, the loader and the change report are all generated from one r
 | `mcp.test.ts` | OAuth sign-in as Claude does it (register, authorize, sign in, consent, token), then the MCP endpoint through the official SDK's client: every tool, the owner's tools, the usage report, disconnecting, and the transport |
 | `fx.test.ts` | the effect vocabulary's words and help, and how clauses from the bar, rules and core abilities combine |
 | `domain.test.ts` | option intents, the matrix and findings (including the handoff's headline numbers), keywords, effect descriptions |
+| `core-rules.test.ts` | the summaries' format, search, reading the official page, which rules count as changed, and summaries saved over the originals |
 | `clear.test.ts` | the clear matrix: small cases by hand, against the matrix's averages, and against a simulation |
 | `spread.test.ts` | the dice spread and its overkill: against the binomial, the clear matrix on the whole reference list, and a simulation result by result |
 | `db.test.ts` | migrations, seed (and upgrading an older database, which drops the lists that used to ship), repositories, typed errors |

@@ -7,8 +7,9 @@
  * tools read and score; nothing an agent sets is saved. A caller sees what they
  * would see signed in on the site: their own lists by name,
  * and any list by its link. The site's owner also gets tools of their own:
- * saving a rule's translation to the library (the one tool that writes, and
- * only drafts), the usage report, checking for updates, and connected apps;
+ * saving a rule's translation to the library (as a draft), bringing the Core
+ * rules page's summaries up to date (core-rules.ts), the usage report,
+ * checking for updates, and connected apps;
  * and the translate_rules prompt, which sets an agent to work on a list's
  * rules the library doesn't have yet.
  *
@@ -32,6 +33,7 @@ import { canEditList } from "~/viewer"
 import { connectedApps, listAccounts, type McpCaller, MCP_PATH, oauthClient, revokeApps, verifyMcpRequest } from "../auth/auth"
 import { updateByHand } from "../updates"
 import { noteUsage, usageReport } from "../usage"
+import { outdatedCoreRulesTool, SAVE_CORE_RULE_SCHEMA, saveCoreRuleTool } from "./core-rules"
 import { type JsonSchema, type McpPrompt, type McpServer, type McpTool, serveMcp, type ToolResult } from "./protocol"
 
 export { MCP_PATH }
@@ -490,6 +492,12 @@ async function listsWith(caller: McpCaller, ruleId: string) {
   }))
 }
 
+/** Who is saving something: `by Claude through the MCP for Khalid`. */
+async function throughMcp(caller: McpCaller): Promise<string> {
+  const app = caller.clientId ? (await oauthClient(caller.clientId))?.name : undefined
+  return `${app ? `by ${app} ` : ""}through the MCP for ${caller.viewer.name}`
+}
+
 async function saveRuleTool(caller: McpCaller, a: Args): Promise<ToolResult> {
   const ref = String(a.rule ?? "").trim()
   if (!ref) throw new ToolError("Which rule? Give its name as get_list or search_rules shows it, or its library id.")
@@ -502,8 +510,7 @@ async function saveRuleTool(caller: McpCaller, a: Args): Promise<ToolResult> {
   const entry = all.find((e) => e.id === ref) ?? named[0]
   const id = entry?.id ?? slug(ref)
   if (!entry && all.some((e) => e.id === id)) throw new ToolError(`The id ${id} belongs to a rule with another name. Give that rule's name or id, or a different name.`)
-  const app = caller.clientId ? (await oauthClient(caller.clientId))?.name : undefined
-  const by = `Drafted${app ? ` by ${app}` : ""} through the MCP for ${caller.viewer.name}, ${new Date().toISOString().slice(0, 10)}.`
+  const by = `Drafted ${await throughMcp(caller)}, ${new Date().toISOString().slice(0, 10)}.`
   const str = (k: string) => (typeof a[k] === "string" ? (a[k] as string).trim() : undefined)
   const bool = (k: string) => (typeof a[k] === "boolean" ? (a[k] as boolean) : undefined)
   const shared = bool("shared")
@@ -835,6 +842,23 @@ const ownerTools = (caller: McpCaller): ReadonlyArray<McpTool> => [
     call: guarded((a) => saveRuleTool(caller, a))
   },
   {
+    name: "outdated_core_rules",
+    title: "Core rules to re-summarise (owner)",
+    description:
+      "The official Warhammer 40,000 core rules that have changed, appeared or gone since the summaries on the site's Core rules page were written: each one's text now and its current summary, with how to write the new one. Reads Games Workshop's page. Save each with save_core_rule. Only the site's owner has this tool.",
+    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+    call: guarded(outdatedCoreRulesTool)
+  },
+  {
+    name: "save_core_rule",
+    title: "Save a core rule's summary (owner)",
+    description:
+      "Save the summary of one core rule for the site's Core rules page, written from its official text as outdated_core_rules gives it, in your own words. It shows on the page at once. Only the site's owner has this tool.",
+    writes: true,
+    inputSchema: SAVE_CORE_RULE_SCHEMA,
+    call: guarded(async (a) => saveCoreRuleTool(await throughMcp(caller), a))
+  },
+  {
     name: "usage_report",
     title: "Usage report (owner)",
     description:
@@ -853,7 +877,7 @@ const ownerTools = (caller: McpCaller): ReadonlyArray<McpTool> => [
     name: "check_for_updates",
     title: "Check for updates (owner)",
     description:
-      "Read the Munitorum Field Manual for every faction with a list, then Wahapedia's data export, as the Database page's button does; at most once every ten minutes. Says what changed. Only the site's owner has this tool.",
+      "Read the Munitorum Field Manual for every faction with a list, then Wahapedia's data export, then the official core rules, as the Database page's button does; at most once every ten minutes. Says what changed. Only the site's owner has this tool.",
     inputSchema: { type: "object", properties: {}, additionalProperties: false },
     call: guarded(checkForUpdatesTool)
   },
@@ -901,7 +925,7 @@ export function cogitatorMcp(caller: McpCaller): McpServer {
     `You're signed in as ${caller.viewer.name}. list_lists names their lists; any other list opens by its link (https://cogitator.khld.dev/lists/<id>) or id, so when the user names one you can't see, ask for its link. get_list shows a list's units, rules (and which aren't in the rules library yet), and the switches, target marks and Orders it can use. score_list gives the whole matrix under any situation; explain_matchup breaks one unit against one target down weapon by weapon. search_rules shows how a rule is modelled. Nothing you set in these is saved.`,
     ...(owner
       ? [
-          "As the site's owner you also have save_rule, which saves a rule's translation to the rules library as a draft: the one tool that changes anything, and every list with that rule scores with it at once. The translate_rules prompt sets you to work through a list's untranslated rules. And usage_report (who used the site and the MCP), check_for_updates (refresh the rules data) and manage_accounts (accounts and their connected apps)."
+          "As the site's owner you also have save_rule, which saves a rule's translation to the rules library as a draft, and every list with that rule scores with it at once. The translate_rules prompt sets you to work through a list's untranslated rules. outdated_core_rules gives the official core rules that have changed since the site's Core rules page summarised them, and save_core_rule saves a new summary. And usage_report (who used the site and the MCP), check_for_updates (refresh the rules data) and manage_accounts (accounts and their connected apps)."
         ]
       : [])
   ].join("\n\n"),

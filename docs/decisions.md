@@ -663,6 +663,31 @@ Deathwing Terminators into a Predator Annihilator looked wrong: a smooth curve u
 
 The simulator the tests use now rolls Feel No Pain, which it had skipped; the exact odds already had it.
 
+### D-70. The core rules, for people with an account (28 December, your call)
+The printed core rulebook was out of date within half a year, and people you play with were working from different versions of the rules. The "Core rules companion" you'd made as a Claude artifact is now a page of the app, at `/rules`: all 285 numbered rules and 80 FAQs, each marked as changed since the June 2026 book, not in it, or the same.
+
+- **It holds summaries, not Games Workshop's text.** The rules' wording is theirs, and not charging for it or keeping it to invited people doesn't change that. The official rules are free to read online, so each number links to that exact rule on the official page, which settles disputes.
+- **Only people with an account can read it**, so inviting someone is adding them on the Accounts page. The server refuses everyone else, and the summaries are kept out of the browser's code, which anyone can download, and out of this repository, which is public: `rules.txt` is git-ignored. To open it to everyone, take `requireViewer` out of `routes/rules.tsx` and the condition off its link in `root.tsx`.
+- **It says when it's behind**, rule by rule: see D-71.
+- **It works on a bad signal.** The whole set, about 100 KB before compression, arrives with the page; chapters and search then run in the browser.
+- **A search is a link.** `/rules?q=13.11` shows that rule, `/rules?ch=13` its chapter, and someone signed out comes back to it after signing in.
+
+### D-71. "Check for updates" checks the core rules too (28 December, your call)
+The button, and the daily check, now read the official core rules page after the points and datasheets, and work out which numbered rules have changed, appeared or gone.
+
+- **Each summary remembers the text it was written from**, as a fingerprint (a hash). When the official text no longer matches, that rule is marked "out of date" for everyone and listed under "Out of date here", with the link to the official rule. The app keeps fingerprints and titles, never the text.
+- **Your assistant writes the new summary**, as it does for the rules library (D-50): `outdated_core_rules` gives it the changed rules and their text, `save_core_rule` saves what it writes. The page gives you the request to paste. The app can tell that a rule moved, not what it means for play, and drafting inside the app would need a paid API key.
+- **Saved summaries live in the database**, over the ones in `rules.txt`, so nothing needs deploying. When `rules.txt` is brought up to date, `npm run core-rules:fetch -- --accept` records the new fingerprints.
+- **A redesign of the official page isn't a rules change.** If most rules can't be found, or most of them differ at once, the check reports that it couldn't read the page and marks nothing.
+- **The page where you allow an app now lists what an owner's app can do.** It said no app could change anything on the site, which hadn't been true for yours since `save_rule`.
+
+### D-72. The whole app in the companion's design (28 December, your call)
+Black slate and bone, squared capitals for headings, cut-corner panels, range rings behind the top of each page, and red and green for changed and new: the look of the "Core rules companion", on every page.
+
+- **Dark only.** The companion has one palette, so the light theme, its switch and its cookie are gone.
+- **The heat colours follow it.** 100% and up is bone, 65 to 99% green, 35 to 64% dark green, and the rest has no colour. The thresholds haven't changed.
+- **Fonts are Chakra Petch, IBM Plex Sans and IBM Plex Mono**, served by the site itself. Dense tables keep IBM Plex Sans Condensed, so as many columns fit as before.
+
 ---
 
 ## Things I chose not to do

@@ -53,6 +53,8 @@ export const stripHtml = (html: unknown): string =>
     .replace(/\n{3,}/g, "\n\n")
     .trim()
 
+export const plural = (n: number, one: string, many = one + "s") => (n === 1 ? one : many)
+
 /** Stable short hash of rule text, for spotting wording changes between snapshots. */
 export function textHash(s: string): string {
   // FNV-1a, 32 bit; whitespace and case are not meaningful differences in rules text

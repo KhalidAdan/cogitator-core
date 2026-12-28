@@ -10,7 +10,9 @@
  */
 import { DateTime, Effect, Option } from "effect"
 import { FetchHttpClient } from "effect/http"
-import { norm, titleCase } from "~/domain/text"
+import { norm, plural, titleCase } from "~/domain/text"
+import { checkOfficialRulesLive } from "./core-rules/official"
+import { coreRulesNews } from "./core-rules/summaries"
 import { memo } from "./memo"
 import { type PageArchive, type RefreshResult, refreshManyLive, slugsInUse } from "./mfm/refresh"
 import { latestManual, type ManualStatus, manualStatuses } from "./mfm/store"
@@ -32,6 +34,8 @@ export interface UpdateResult {
   }
   /** Library rules whose official wording changed with the new export. */
   readonly reworded: ReadonlyArray<string>
+  /** Which official core rules have moved on from the summaries on the Core rules page. */
+  readonly coreRules: { readonly ok: boolean; readonly message: string }
 }
 
 const hoursSince = (iso: string | null, now: number) => (iso ? (now - Date.parse(iso)) / 3_600_000 : Infinity)
@@ -43,7 +47,6 @@ const hoursSince = (iso: string | null, now: number) => (iso ? (now - Date.parse
  */
 export const COOLDOWN_MINUTES = 10
 
-const plural = (n: number, one: string, many = one + "s") => (n === 1 ? one : many)
 const sentence = (parts: ReadonlyArray<string | null | false | undefined>) => parts.filter(Boolean).join(" ")
 
 /**
@@ -55,13 +58,13 @@ export const updateByHand = Effect.gen(function*() {
   const minutes = last ? (Date.now() - Date.parse(last)) / 60_000 : Infinity
   if (minutes < COOLDOWN_MINUTES) {
     const wait = Math.ceil(COOLDOWN_MINUTES - minutes)
-    return { ok: true, message: `Both sources were checked a few minutes ago. Try again in ${wait} ${plural(wait, "minute")}.` }
+    return { ok: true, message: `Everything was checked a few minutes ago. Try again in ${wait} ${plural(wait, "minute")}.` }
   }
   const r = yield* checkForUpdates()
   const moved = r.points.filter((p) => p.status === "new")
   const failed = r.points.filter((p) => p.status === "failed")
   return {
-    ok: failed.length === 0 && r.datasheets.status !== "failed",
+    ok: failed.length === 0 && r.datasheets.status !== "failed" && r.coreRules.ok,
     message: sentence([
       moved.length
         ? `New points: ${moved.map((p) => `${titleCase(p.faction)} ${p.version} (${p.changes} ${plural(p.changes, "price")} moved)`).join(", ")}.`
@@ -72,15 +75,16 @@ export const updateByHand = Effect.gen(function*() {
       r.datasheets.message,
       r.reworded.length
         ? `${r.reworded.length} library ${plural(r.reworded.length, "rule was", "rules were")} reworded and went back to draft: ${r.reworded.join(", ")}.`
-        : null
+        : null,
+      r.coreRules.message
     ])
   }
 }).pipe(Effect.withSpan("updates.updateByHand"))
 
 /**
  * Look for updates to both sources: the Field Manual for every faction that
- * has a list, then the Wahapedia export, read straight from Wahapedia. Never
- * fails; whatever went wrong is in the result. With `olderThanHours`, anything
+ * has a list, then the Wahapedia export, read straight from Wahapedia, then
+ * which of the online core rules have changed. Never fails; whatever went wrong is in the result. With `olderThanHours`, anything
  * checked more recently is left alone, which is how the scheduled check skips
  * what was just checked by hand. `archive` keeps the Field Manual pages read
  * (the local scripts keep them on disk; the app keeps none).
@@ -130,10 +134,13 @@ export const checkForUpdates = Effect.fn("updates.checkForUpdates")(function*(
     yield* settings.set(WAHAPEDIA_CHECK, JSON.stringify({ at: DateTime.formatIso(now), ok: datasheets.status !== "failed", message: datasheets.message }))
   }
 
+  // 3. the core rules, to mark the summaries of any that have changed
+  yield* checkOfficialRulesLive(options)
+
   if (points.some((p) => p.status !== "skipped") || datasheets.status !== "skipped") {
     yield* settings.set(UPDATES_CHECKED_AT, DateTime.formatIso(now))
   }
-  return { points, datasheets, reworded } satisfies UpdateResult
+  return { points, datasheets, reworded, coreRules: yield* coreRulesNews } satisfies UpdateResult
 })
 
 // ---------- one status ----------

@@ -3,9 +3,9 @@
  * it) and the pages (which only show what will work).
  *
  * There is no sign-up: the site's owner creates every account. The owner can
- * do everything; a friend can import lists and change their own. Anyone, signed
- * in or not, can open any list by its link and play with its switches, which
- * are then kept in their browser, not on the list.
+ * do everything; a friend can read the core rules page, and import lists and
+ * change their own. Anyone, signed in or not, can open any list by its link and
+ * play with its switches, which are then kept in their browser, not on the list.
  */
 import { createContext, useRouteLoaderData } from "react-router"
 

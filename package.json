@@ -16,13 +16,16 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "wahapedia:fetch": "tsx scripts/wahapedia-fetch.ts",
-    "mfm:fetch": "tsx scripts/mfm-fetch.ts"
+    "mfm:fetch": "tsx scripts/mfm-fetch.ts",
+    "core-rules:fetch": "tsx scripts/core-rules-fetch.ts"
   },
   "dependencies": {
     "@better-auth/cimd": "^1.7.7",
     "@better-auth/mcp": "^1.7.7",
     "@effect/sql-sqlite-do": "^4.0.0",
-    "@fontsource/cormorant-garamond": "^5.3.0",
+    "@fontsource/chakra-petch": "^6.0.1",
+    "@fontsource/ibm-plex-mono": "^6.0.1",
+    "@fontsource/ibm-plex-sans": "^6.0.1",
     "@fontsource/ibm-plex-sans-condensed": "^5.3.0",
     "better-auth": "^1.7.7",
     "effect": "^4.0.0",

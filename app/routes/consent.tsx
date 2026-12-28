@@ -7,7 +7,7 @@
  */
 import { data, Form, redirect, redirectDocument, useNavigation, useSearchParams } from "react-router"
 import { consent, oauthClient } from "~/.server/auth/auth"
-import { viewerContext } from "~/viewer"
+import { isOwner, viewerContext } from "~/viewer"
 import type { Route } from "./+types/consent"
 
 /** What each scope lets the app do, in words. */
@@ -25,7 +25,7 @@ export async function loader({ context, request }: Route.LoaderArgs) {
   const clientId = url.searchParams.get("client_id") ?? ""
   const client = await oauthClient(clientId)
   const scopes = (url.searchParams.get("scope") ?? "").split(/\s+/).filter(Boolean)
-  return { app: client?.name ?? clientId, uri: client?.uri ?? null, account: { name: viewer.name, email: viewer.email }, scopes }
+  return { app: client?.name ?? clientId, uri: client?.uri ?? null, account: { name: viewer.name, email: viewer.email }, owner: isOwner(viewer), scopes }
 }
 
 export async function action({ request, context }: Route.ActionArgs) {
@@ -44,7 +44,7 @@ export async function action({ request, context }: Route.ActionArgs) {
 export const meta: Route.MetaFunction = () => [{ title: "Allow an app · Cogitator Core" }]
 
 export default function Consent({ loaderData, actionData }: Route.ComponentProps) {
-  const { app, uri, account, scopes } = loaderData
+  const { app, uri, account, owner, scopes } = loaderData
   const [params] = useSearchParams()
   const navigation = useNavigation()
   const busy = navigation.state !== "idle"
@@ -63,6 +63,7 @@ export default function Consent({ loaderData, actionData }: Route.ComponentProps
         <p>It will be able to:</p>
         <ul className="scopes">
           <li>Read and score army lists, explain matchups and look up rules, as you</li>
+          {owner ? <li>Because you own the site: save rules to the library and summaries to Core rules, check for updates, see who uses the site and disconnect apps</li> : null}
           {scopes
             .filter((s) => s in SCOPES)
             .map((s) => (
@@ -77,7 +78,8 @@ export default function Consent({ loaderData, actionData }: Route.ComponentProps
             ))}
         </ul>
         <p className="hint">
-          It can’t change your lists or anything else on the site. What it does is recorded as yours, and the site’s owner can disconnect it.
+          It can’t change your lists{owner ? ", accounts or passwords" : " or anything else on the site"}. What it does is recorded as yours, and{" "}
+          {owner ? "you" : "the site’s owner"} can disconnect it.
         </p>
         {actionData && "error" in actionData ? <p className="err">{actionData.error}</p> : null}
         <Form method="post" className="presets">

@@ -201,27 +201,19 @@ export interface Heat {
 }
 
 /**
- * Cell colour for a return percentage: gold at 100%+, jade from 65%, a tint from 35%. The bands go by the whole
- * number the cell shows, so a cell reading 65 is efficient and one reading 64 isn't.
+ * Cell colour for a return percentage, brighter as it gets better: bone at 100%+, green from 65%, a dark green from
+ * 35%. The bands go by the whole number the cell shows, so a cell reading 65 is efficient and one reading 64 isn't.
  */
 export function heat(exact: number): Heat {
   const roi = Math.round(exact)
-  if (roi >= 100) {
-    const m = Math.min(85, 62 + (roi - 100) / 4)
-    return { bg: `color-mix(in oklab, var(--gold) ${m}%, var(--surface))`, fg: "var(--gold-ink)", efficient: true }
-  }
-  if (roi >= 65) {
-    const m = 36 + ((roi - 65) / 35) * 26
-    return { bg: `color-mix(in oklab, var(--jade) ${m}%, var(--surface))`, fg: "var(--jade-ink)", efficient: true }
-  }
-  if (roi >= 35) {
-    const m = 7 + ((roi - 35) / 30) * 17
-    return { bg: `color-mix(in oklab, var(--jade) ${m}%, var(--surface))`, fg: "var(--ink)", efficient: false }
-  }
-  return { bg: "transparent", fg: "var(--muted)", efficient: false }
+  const green = (m: number) => `color-mix(in srgb, var(--grn) ${m}%, var(--panel))`
+  if (roi >= 100) return { bg: "var(--ink)", fg: "var(--bg)", efficient: true }
+  if (roi >= 65) return { bg: green(60 + ((roi - 65) / 35) * 30), fg: "var(--bg)", efficient: true }
+  if (roi >= 35) return { bg: green(10 + ((roi - 35) / 30) * 20), fg: "var(--ink)", efficient: false }
+  return { bg: "transparent", fg: "var(--soft)", efficient: false }
 }
 
-export const barBackground = (h: Heat) => (h.bg === "transparent" ? "color-mix(in oklab, var(--muted) 30%, var(--surface))" : h.bg)
+export const barBackground = (h: Heat) => (h.bg === "transparent" ? "color-mix(in srgb, var(--soft) 35%, var(--panel))" : h.bg)
 
 /** The line at which a unit counts as an efficient answer to a target. */
 export const EFFICIENT = 65

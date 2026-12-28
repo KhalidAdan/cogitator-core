@@ -5,6 +5,9 @@ build/
 # the SQLite database and the downloaded Wahapedia exports (rules text is Games Workshop's; keep it out of any remote)
 data/
 
+# the core rules summaries: only people with an account can read them, and this repository is public
+app/.server/core-rules/rules.txt
+
 .env
 .DS_Store
 

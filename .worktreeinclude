@@ -6,3 +6,6 @@
 # the downloaded Wahapedia export and Field Manual pages: without them 25 tests skip
 data/wahapedia/**
 data/mfm/**
+
+# the core rules summaries: without them nothing builds
+app/.server/core-rules/rules.txt
