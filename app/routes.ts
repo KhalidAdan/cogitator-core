@@ -10,6 +10,7 @@ export default [
     route(":listId", "routes/list.tsx", [
       index("routes/list.matrix.tsx"),
       route("clear", "routes/list.clear.tsx"),
+      route("spread", "routes/list.spread.tsx"),
       route("bands", "routes/list.bands.tsx"),
       route("units/:unitId", "routes/list.unit.tsx"),
       route("targets/:targetId", "routes/list.target.tsx"),

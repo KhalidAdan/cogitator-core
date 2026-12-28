@@ -121,10 +121,11 @@ function fired(from: State, row: AttackRow, c: AttackChances, W: number): State 
 }
 
 /**
- * What a unit's weapons leave of a target at full strength. Shooting comes before fighting, and within each the
- * hardest-hitting weapons go first, leaving the small ones to finish a damaged model.
+ * What a unit's weapons leave of a target at full strength: a chance for every number of wounds it can have left.
+ * Shooting comes before fighting, and within each the hardest-hitting weapons go first, leaving the small ones to
+ * finish a damaged model.
  */
-export function clearOf(weapons: ReadonlyArray<AttackRow>, t: Pick<Target, "N" | "W">): Clear {
+export function leftOf(weapons: ReadonlyArray<AttackRow>, t: Pick<Target, "N" | "W">): State {
   const size = t.N * t.W + 1
   let state: State = new Float64Array(size)
   state[size - 1] = 1
@@ -132,6 +133,13 @@ export function clearOf(weapons: ReadonlyArray<AttackRow>, t: Pick<Target, "N" |
     .filter((r) => !r.skipped && r.chances && r.dealt)
     .sort((a, b) => (a.w.t === b.w.t ? (b.dmg ?? 0) - (a.dmg ?? 0) : a.w.t === "r" ? -1 : 1))
   for (const r of order) state = fired(state, r, r.chances!, t.W)
+  return state
+}
+
+/** The same, as the two numbers a cell of the clear matrix shows. spread.ts keeps the whole of it. */
+export function clearOf(weapons: ReadonlyArray<AttackRow>, t: Pick<Target, "N" | "W">): Clear {
+  const state = leftOf(weapons, t)
+  const size = state.length
   let models = 0
   let wounds = 0
   for (let left = 0; left < size; left++) {

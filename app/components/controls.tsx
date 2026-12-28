@@ -372,6 +372,9 @@ export function Tabs({ listId }: { listId: string }) {
       <NavLink to={`${base}/clear`} prefetch="intent">
         Clear matrix
       </NavLink>
+      <NavLink to={`${base}/spread`} prefetch="intent">
+        Dice spread
+      </NavLink>
       <NavLink to={`${base}/bands`} prefetch="intent">
         Toughness bands
       </NavLink>

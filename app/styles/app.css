@@ -99,6 +99,59 @@ table.mx{border-collapse:separate; border-spacing:0; width:max-content; min-widt
 .mx.clear td.c a{flex-direction:column; height:46px; line-height:1.15}
 .mx.clear .wp{font-size:11px; font-weight:400; opacity:.8}
 
+/* dice spread: a strip per target (the middle 19 in 20, the middle two in three, the average), and one matchup's odds */
+:root{--spread-wide:color-mix(in oklab, var(--jade) 55%, var(--surface))}
+.sw.spk{border:0}
+.spk.usual{background:var(--jade)}
+.spk.wide{background:var(--spread-wide)}
+.spk.avg{display:inline-block; width:2px; height:14px; background:var(--ink); vertical-align:-2px; margin-right:6px}
+.searchbar .field select{min-width:230px}
+.searchbar .hint a{color:var(--jade)}
+.spreads{list-style:none; margin:0; padding:0}
+.spreads li > a, .spreads li.axis{display:grid; grid-template-columns:minmax(100px,150px) minmax(0,1fr) 84px; gap:14px; align-items:center}
+.spreads li > a{padding:4px 6px; margin:0 -6px; border-radius:6px; text-decoration:none}
+.spreads li > a:hover{background:var(--surface-2)}
+.spreads li.sel > a{outline:2px solid var(--ink); outline-offset:-1px}
+.spreads .cls{font-size:12px; color:var(--muted); padding:10px 0 2px}
+.spreads .ends{display:flex; justify-content:space-between; font-size:11.5px; color:var(--muted)}
+.spreads .ends i{font-style:normal}
+.spreads .sn{font-size:13.5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.spreads li.sel .sn{font-weight:600}
+.spreads .sr{text-align:right; font-weight:600; font-size:14px; line-height:1.2; white-space:nowrap}
+.spreads .sr small{display:block; font-weight:400; font-size:11.5px; color:var(--muted)}
+.strip{position:relative; height:18px; margin:0 4px; background:linear-gradient(var(--line),var(--line)) center/100% 1px no-repeat}
+.strip > span{position:absolute}
+.strip .wide, .strip .usual{top:4px; height:10px; border-radius:4px}
+.strip .wide{background:var(--spread-wide)}
+.strip .usual{background:var(--jade)}
+.strip .avg{top:0; bottom:0; width:2px; margin-left:-1px; background:var(--ink); box-shadow:0 0 0 1px var(--surface)}
+/* stays in view beside the list of targets, which is taller than most screens */
+@media (min-width: 901px){ .dgrid > .matchup{position:sticky; top:16px; align-self:start} }
+.dgrid > .matchup{scroll-margin-top:12px}
+.cards.spread{grid-template-columns:repeat(3,minmax(0,1fr)); margin:0 0 16px}
+table.odds{width:100%; border-collapse:collapse; font-size:13.5px}
+.odds caption{text-align:left; color:var(--muted); font-size:13px; padding:0 0 8px}
+.odds th{width:1%; font-weight:500; text-align:left; white-space:nowrap; padding:2px 12px 2px 0}
+.odds thead th{color:var(--muted); font-size:12.5px; padding-bottom:6px; border-bottom:1px solid var(--line)}
+.odds tbody tr:first-child > *{padding-top:6px}
+.odds .r{text-align:right; padding-right:0}
+.odds td{padding:2px 0}
+.odds td.r{min-width:52px}
+.odds td.more, .odds thead th:last-child{min-width:92px; padding-left:12px; color:var(--muted)}
+.odds td.bar{width:97%}
+.odds td.bar span{display:block; height:14px; min-width:1px; border-radius:0 4px 4px 0; background:var(--jade)}
+.odds tr.out td.bar span{background:var(--spread-wide)}
+@media (max-width: 560px){
+  .spreads li > a, .spreads li.axis{grid-template-columns:minmax(84px,104px) minmax(0,1fr) 74px; gap:10px}
+  .cards.spread{gap:8px}
+  .cards.spread .card{padding:10px}
+  .cards.spread .big{font-size:24px}
+}
+@media (prefers-reduced-motion: no-preference){
+  .strip > span{transition:left .35s ease, width .35s ease}
+  .odds td.bar span{transition:width .35s ease}
+}
+
 /* toughness bands: the matrix's table, one column per band */
 .mx.bands th.band{min-width:96px; max-width:116px; padding:8px 8px 8px; text-align:left; font-weight:500}
 .mx.bands .bl{display:block; font-family:var(--serif); font-size:18px; font-weight:600; margin-bottom:4px; color:var(--ink)}

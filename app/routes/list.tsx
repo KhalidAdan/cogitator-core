@@ -246,7 +246,7 @@ export default function ListLayout({ loaderData, params }: Route.ComponentProps)
               .{" "}
             </>
           ) : null}
-          Expected values only. Stratagems are left out on purpose.
+          The damage matrix is averages only; the clear matrix and dice spread give the odds. Stratagems are left out on purpose.
         </p>
         <div className="footact">
           {canEdit ? (

@@ -638,6 +638,19 @@ Bladestorm waited for its own "Target is within half range" switch, while Melta 
 - **Agents see the same.** `save_rule`'s help names both conditions as the modifier bar's, and `explain_matchup` takes half range through `modifiers`.
 - **Bladestorm's card was reworded** through `save_rule`, and its verification carried over in the seed (v16). Its effect hasn't changed.
 
+### D-68. Dice spread (27 December, your call)
+
+You like how Warphammer runs a fight a million times and shows the two standard deviations, and wanted that against the benchmark targets. There's a new list tab, **Dice spread**: pick a unit, and each target gets a strip with the range its results land in; pick a target, and you get the chance of every result, and of that or more.
+
+- **Worked out, not simulated.** The clear matrix (D-58) already follows the attacks one at a time and keeps a chance for every state the target can be in, then reports two numbers from it. This keeps the rest (`spread.ts`, on `leftOf` in `clear.ts`). It's what a million rolls would settle on, and it reads the same on every load.
+- **It costs nothing to run.** On a laptop, one unit into the 20 benchmarks takes about 1 to 12 ms, and the browser does it when you switch unit or tab; the server only does it to render the first page. A million rolls take about 0.9 s a matchup: about 18 s for the same view, and about 5 minutes for a 16-unit list. On the server that would hold up the one Durable Object that answers every visitor.
+- **Nothing is stored (your call).** Fetching a saved answer would usually take longer than working it out, and it would add requests and database writes, which Cloudflare does count. The numbers also change with every switch, modifier, library rule and benchmark, so saved ones would go stale.
+- **The two ranges are the middle 68% and 95% of results,** which is what one and two standard deviations cover on a bell curve. The average give or take two deviations would be wrong here: results pile up at "none" and "all of it", so it runs below zero or past a wipe. Each range drops at most 16% or 2.5% off each end, so it holds at least what it says. The deviation itself is on the page too.
+- **It opens on the matchup luck decides most,** the widest deviation as a share of the target.
+- **It counts and assumes what the clear matrix does:** squads by models, single models by wounds, one full activation into a full-strength target, the biggest hitters first. It follows the phase, attached units, modifiers, rules and switches. The tests hold its average and wipe chance to the clear matrix's for every unit and target of the reference list.
+
+The MCP tools don't show it, as with the clear matrix.
+
 ---
 
 ## Things I chose not to do

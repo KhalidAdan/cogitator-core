@@ -1,7 +1,7 @@
 /** How much of each target one activation clears: units × benchmark targets, with the chance of a wipe in each cell. */
 import { useMemo } from "react"
 import { Link } from "react-router"
-import { f1, useLedger } from "~/components/ledger"
+import { chance, f1, useLedger } from "~/components/ledger"
 import { type Clear, clearHeat, clearMatrix, type ClearNote, clearNotes, WIPES, wipes } from "~/domain/clear"
 import { modIsSet } from "~/domain/engine"
 import { heat, matrix, phaseLabel, rowModified, sectionOf, unitSub } from "~/domain/ledger"
@@ -104,7 +104,7 @@ export default function ClearView() {
                       <td key={t.id} className={`c ${wipes(c) ? "eff" : ""} ${colClass(k)}`}>
                         <Link to={`${action}/units/${u.id}?vs=${t.id}`} style={{ background: h.bg, color: h.fg }} title={cellTitle(u.nm, t, c)}>
                           <span className="pc">{Math.round(c.cleared)}</span>
-                          <span className="wp">{wipeLabel(c.wipe)}</span>
+                          <span className="wp">{chance(c.wipe)}</span>
                         </Link>
                       </td>
                     )
@@ -139,14 +139,6 @@ export default function ClearView() {
   )
 }
 
-/** The wipe chance as a cell shows it: never a flat 0 or 100 for something merely very likely or very unlikely. */
-function wipeLabel(wipe: number): string {
-  if (wipe <= 0) return "0%"
-  if (wipe < 1) return "<1%"
-  if (wipe > 99 && wipe < 100) return ">99%"
-  return `${Math.round(wipe)}%`
-}
-
 function cellTitle(unit: string, t: Target, c: Clear): string {
   const removed = t.N > 1 ? `${f1(c.models)} of ${t.N} models on average` : `${f1(c.cleared)}% of its wounds on average`
   return `${unit} into ${t.nm}: clears ${removed}, ${f1(c.wipe)}% chance to wipe`
@@ -160,7 +152,7 @@ function NoteItem({ n, base }: { n: ClearNote; base: string }) {
       return (
         <li className="alert">
           Nothing here reliably clears <Link to={`${base}/targets/${n.target.id}`}>{n.target.nm}</Link>. Your best shot is{" "}
-          <Link to={`${base}/units/${n.unit.id}?vs=${n.target.id}`}>{n.unit.nm}</Link>, clearing <b>{Math.round(n.clear.cleared)}%</b> of it on average with a {wipeLabel(n.clear.wipe)} chance of a
+          <Link to={`${base}/units/${n.unit.id}?vs=${n.target.id}`}>{n.unit.nm}</Link>, clearing <b>{Math.round(n.clear.cleared)}%</b> of it on average with a {chance(n.clear.wipe)} chance of a
           wipe{n.others > 0 ? `, and ${n.others} other target${n.others > 1 ? "s are" : " is"} under ${WIPES}% to wipe too` : ""}.
         </li>
       )

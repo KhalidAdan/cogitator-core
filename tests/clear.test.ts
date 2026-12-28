@@ -1,6 +1,5 @@
 /** How much of a target an activation clears: checked by hand, against the matrix's averages, and against a simulation. */
 import { describe, expect, it } from "vitest"
-import type { AttackChances, AttackRow } from "~/domain/attack"
 import { clearMatrix, clearNotes, clearOf } from "~/domain/clear"
 import { attackUnit } from "~/domain/engine"
 import { matrix } from "~/domain/ledger"
@@ -8,6 +7,7 @@ import { defaultOpts } from "~/domain/options"
 import type { Opts, RuleBook, Target, Unit, Weapon } from "~/domain/schema"
 import seed from "~/.server/seed/poc-seed.json"
 import { pocBurningV2 } from "./helpers/poc"
+import { simulate } from "./helpers/simulate"
 
 const rules = seed.rules as unknown as RuleBook
 const targets = seed.targets as unknown as Array<Target>
@@ -100,9 +100,10 @@ describe("the view, on the reference list", () => {
     it(`matches a simulation of Yriel and his Voidscarred into ${id}`, () => {
       const t = v.targets.find((x) => x.id === id)!
       const res = m.rows.find((r) => r.unit === row.unit)!.cells[v.targets.indexOf(t)]
-      const simulated = simulate(res.rows, t, 200_000)
-      expect(Math.abs(cell(id).wipe - simulated.wipe)).toBeLessThan(0.6)
-      expect(Math.abs(cell(id).cleared - simulated.cleared)).toBeLessThan(0.4)
+      const left = simulate(res.rows, t, 200_000)
+      const cleared = left.reduce((sum, share, wounds) => sum + share * (t.N - Math.ceil(wounds / t.W)), 0) / t.N
+      expect(Math.abs(cell(id).wipe - left[0] * 100)).toBeLessThan(0.6)
+      expect(Math.abs(cell(id).cleared - cleared * 100)).toBeLessThan(0.4)
     })
   }
 
@@ -129,51 +130,3 @@ describe("the view, on the reference list", () => {
     expect(notes.some((n) => n.kind === "gap" || n.kind === "covered")).toBe(true)
   })
 })
-
-/** The same attacks rolled at random, in the order `clearOf` uses. */
-function simulate(rows: ReadonlyArray<AttackRow>, t: Target, trials: number) {
-  const pick = (dist: ReadonlyArray<readonly [number, number]>) => {
-    let r = Math.random()
-    for (const [v, p] of dist) {
-      if ((r -= p) < 0) return v
-    }
-    return dist[dist.length - 1][0]
-  }
-  const order = rows
-    .filter((r) => !r.skipped && r.chances && r.dealt)
-    .sort((a, b) => (a.w.t === b.w.t ? (b.dmg ?? 0) - (a.dmg ?? 0) : a.w.t === "r" ? -1 : 1))
-  let wiped = 0
-  let killed = 0
-  for (let i = 0; i < trials; i++) {
-    let left = t.N * t.W
-    const strike = (d: number) => {
-      const onModel = ((left - 1) % t.W) + 1
-      left = d >= onModel ? left - onModel : left - d
-    }
-    const toSave = (c: AttackChances) => {
-      if (left && Math.random() < c.unsaved) strike(pick(c.damage))
-    }
-    const toWound = (c: AttackChances) => {
-      const r = Math.random()
-      if (r < c.mortal) strike(pick(c.mortalDamage))
-      else if (r < c.mortal + c.wound) toSave(c)
-    }
-    for (const row of order) {
-      const c = row.chances!
-      for (let m = 0; m < row.w.n; m++) {
-        const attacks = pick(c.perModel)
-        for (let a = 0; a < attacks && left; a++) {
-          const r = Math.random()
-          if (r < c.crit) {
-            if (c.lethal) toSave(c)
-            else toWound(c)
-            for (let s = 0; s < c.sus && left; s++) toWound(c)
-          } else if (r < c.crit + c.normal) toWound(c)
-        }
-      }
-    }
-    if (!left) wiped++
-    killed += t.N - Math.ceil(left / t.W)
-  }
-  return { wipe: (wiped / trials) * 100, cleared: (killed / trials / t.N) * 100 }
-}
