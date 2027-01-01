@@ -278,5 +278,17 @@ export const migrations = {
         saved_at TEXT NOT NULL
       )
     `
+  }),
+  "0008_core_rules_copy": Effect.gen(function*() {
+    const sql = yield* SqlClient.SqlClient
+    // the owner's own copy of the rules, pasted in and shown to nobody else (see .server/core-rules/copy.ts)
+    yield* sql`
+      CREATE TABLE core_rules_copy (
+        user_id TEXT PRIMARY KEY,
+        text TEXT NOT NULL,
+        official TEXT,
+        saved_at TEXT NOT NULL
+      )
+    `
   })
 }

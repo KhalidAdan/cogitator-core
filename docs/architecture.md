@@ -34,7 +34,7 @@ app/
     seed/              first-run data: the POC's library and targets, plus rules translated since (library.ts); no lists
     importer/          roster (.ros/.rosz) and text-export parser, and the context it reads them with (library, wargear swaps, twin weapons, enhancement weapons)
     wahapedia/         the data export: tables, csv, remote (read from wahapedia.ru), Snapshots, diff, queries, check, sync, swaps (which weapon an option replaces), twins (weapons both ranged and melee under one name), enhancement-weapons (the weapons enhancements give, which the export leaves out)
-    core-rules/        the core rules summaries (rules.txt) and their reader (book), the check for which official rules changed (official, written-from.json), and the summaries saved since (summaries)
+    core-rules/        the core rules summaries (rules.txt) and their reader (book), the check for which official rules changed (official, written-from.json), the summaries saved since (summaries), and the owner's own copy of the full rules (copy)
     mfm/               points from the Munitorum Field Manual: flight, parse, store, refresh, factions
     node/              Node only, never imported by the app: downloading test data to disk
 
@@ -142,6 +142,7 @@ SQLite: the Durable Object's own storage on Cloudflare, and an in-memory `node:s
 | `targets` | the benchmark defenders |
 | `core_rule_summaries` | core rules summaries saved through the MCP, over the ones in rules.txt, each with the hash of the official text it was written from |
 | `settings` | key/value: seed version, the last check for updates, the last look at the official core rules (titles and hashes, not text) |
+| `core_rules_copy` | the owner's own paste of the full core rules, under their user id, with the official hashes of that day; only ever read for them |
 | `pending_imports` | uploaded rosters awaiting review |
 | `user`, `session`, `account`, `verification` | better-auth's accounts and sessions |
 | `jwks`, `oauth*` (7 tables) | better-auth's OAuth server for MCP clients: signing keys, clients, resources, tokens, consents |
@@ -166,6 +167,7 @@ The `wh_*` tables, the loader and the change report are all generated from one r
 | `fx.test.ts` | the effect vocabulary's words and help, and how clauses from the bar, rules and core abilities combine |
 | `domain.test.ts` | option intents, the matrix and findings (including the handoff's headline numbers), keywords, effect descriptions |
 | `core-rules.test.ts` | the summaries' format, search, reading the official page, which rules count as changed, and summaries saved over the originals |
+| `rules-copy.test.ts` | splitting a paste into rules, the owner's copy, and who is sent what |
 | `clear.test.ts` | the clear matrix: small cases by hand, against the matrix's averages, and against a simulation |
 | `spread.test.ts` | the dice spread and its overkill: against the binomial, the clear matrix on the whole reference list, and a simulation result by result |
 | `db.test.ts` | migrations, seed (and upgrading an older database, which drops the lists that used to ship), repositories, typed errors |

@@ -25,12 +25,18 @@ export interface CoreRule {
   readonly stale: "changed" | "removed" | null
   /** The rules numbered under this one. */
   readonly subs: ReadonlyArray<CoreRule>
+  /** The rule in full, from the reader's own copy (rules-text.ts). Only ever sent to the person whose copy it is. */
+  readonly full?: string
+  /** The official rule has changed since that copy was pasted. */
+  readonly fullStale?: boolean
 }
 
 export interface CoreChapter {
   readonly id: string
   readonly name: string
   readonly rules: ReadonlyArray<CoreRule>
+  /** What the chapter says before its first rule, from the reader's own copy: a rule numbered as the chapter is. */
+  readonly intro?: CoreRule
 }
 
 export interface CoreRules {
@@ -72,31 +78,45 @@ export const rulesWhere = (chapters: ReadonlyArray<CoreChapter>, test: (r: CoreR
 
 const RULE_NUMBER = /^\d{1,2}(\.\d{0,2}){0,2}$/
 
+/** `3.1` as the start of rule numbers, `03.1`; null if it isn't one. */
+const asNumber = (q: string): string | null => (RULE_NUMBER.test(q) && q.includes(".") ? q.replace(/^\d(?=\.)/, "0$&") : null)
+
+/** What a rule is searched by. Kept, because with the rules in full it's a lot of text to go through on every key. */
+const searchable = new WeakMap<CoreRule, { readonly title: string; readonly all: string }>()
+const searchableOf = (r: CoreRule) => {
+  let s = searchable.get(r)
+  if (!s) {
+    const all = [r.num, norm(r.title), norm(r.text), norm(r.diff), ...r.faq.map((f) => norm(`${f.q} ${f.a}`)), norm(r.full)].join(" ")
+    searchable.set(r, (s = { title: norm(r.title), all }))
+  }
+  return s
+}
+
 /**
  * Rules matching a search, best first. A rule number finds that rule and those
- * under it (`3.1` is `03.1…`); anything else has to match every word, in the
- * title, the summary or the FAQs, in any order.
+ * under it (`3.1` is `03.1…`); words in quotes have to be there together, in
+ * that order; anything else has to match every word, in the title, the
+ * summary, the FAQs or the full rule, in any order.
  */
 export function searchCoreRules(chapters: ReadonlyArray<CoreChapter>, query: string): Array<Hit> {
   const q = query.trim()
-  const byNumber = RULE_NUMBER.test(q) && q.includes(".")
-  const number = q.replace(/^\d(?=\.)/, "0$&")
+  const number = asNumber(q)
   const phrase = norm(q)
-  if (!byNumber && !phrase) return []
+  if (number === null && !phrase) return []
+  const together = isQuoted(q)
   const words = phrase.split(" ")
 
   /** Lower is better; null is no match. */
   const rank = (r: CoreRule): number | null => {
-    if (byNumber) return r.num.startsWith(number) ? 0 : null
-    const title = norm(r.title)
-    const all = [r.num, title, norm(r.text), norm(r.diff), ...r.faq.map((f) => norm(`${f.q} ${f.a}`))].join(" ")
-    if (!words.every((w) => all.includes(w))) return null
+    if (number !== null) return r.num.startsWith(number) ? 0 : null
+    const { title, all } = searchableOf(r)
+    if (together ? !all.includes(phrase) : !words.every((w) => all.includes(w))) return null
     return title === phrase ? 0 : title.includes(phrase) ? 1 : all.includes(phrase) ? 2 : 3
   }
 
   const found: Array<Hit & { readonly rank: number }> = []
   for (const c of chapters) {
-    for (const rule of c.rules) {
+    for (const rule of c.intro ? [c.intro, ...c.rules] : c.rules) {
       const own = rank(rule)
       const subs = rule.subs.map((s) => ({ s, rank: rank(s) })).filter((x): x is { s: CoreRule; rank: number } => x.rank !== null)
       if (own === null && !subs.length) continue
@@ -106,6 +126,9 @@ export function searchCoreRules(chapters: ReadonlyArray<CoreChapter>, query: str
   // a stable sort, so equally good matches stay in the rules' own order
   return found.sort((a, b) => a.rank - b.rank)
 }
+
+/** `"objective marker"`: the words together. Phones type curly quotes. */
+export const isQuoted = (q: string): boolean => /^["“”„].+["“”]$/.test(q.trim())
 
 /** What to paste into an agent connected to the MCP, so it brings the summaries up to date. */
 export const updateRequest =

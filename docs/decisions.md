@@ -688,6 +688,15 @@ Black slate and bone, squared capitals for headings, cut-corner panels, range ri
 - **The heat colours follow it.** 100% and up is bone, 65 to 99% green, 35 to 64% dark green, and the rest has no colour. The thresholds haven't changed.
 - **Fonts are Chakra Petch, IBM Plex Sans and IBM Plex Mono**, served by the site itself. Dense tables keep IBM Plex Sans Condensed, so as many columns fit as before.
 
+### D-73. The full core rules, searchable, for you (31 December, your call)
+Summaries weren't enough: you wanted the whole rules, searchable, on your own site, to use at the table and show your group from your laptop.
+
+- **Signed in, you get the whole text and nothing but.** It takes the place of our summaries and FAQs, which were in the way once the rule itself was there. What has changed since the book stays. Quotes find an exact phrase.
+- **You paste it in** from the official page, so nothing collects it by itself. It's kept in the database under your account, sent to nobody else (not to other accounts, and not through the MCP), and isn't in this repository.
+- **An alarm says when your copy is old,** at the top of the page, with a button to go and get the new rules. The daily check sets it off. A paste remembers the official fingerprints of that day (D-71), so the page can tell you which rules have changed since. A paste with more than a fifth of the rules missing is refused, and the copy you had is kept.
+- **The summaries are still stored,** for an account without the full rules.
+- **There's no page for people without an account.** One was built, a search that showed rules on Games Workshop's own page, and dropped the same day: there is only your account, and their cookie notice came back on every visit.
+
 ---
 
 ## Things I chose not to do

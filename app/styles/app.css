@@ -553,6 +553,25 @@ section:first-child > .crsec{padding-top:0}
   .crtabs a,.crtabs button{border:1px solid var(--line); background:var(--bg); padding:0 10px; font-size:13px; letter-spacing:.03em}
   .crtabs .crall{margin-left:0; justify-content:center}
 }
+/* a rule in full, from the owner's own copy */
+.crfull p{margin:0 0 12px}
+.crfull p > span{display:block}
+.crfull p > span + span{margin-top:4px}
+.crfull b{font-weight:600}
+.crfull h5{margin:18px 0 8px; font:500 14px/1.4 var(--cap); text-transform:uppercase; letter-spacing:.07em; color:var(--soft)}
+.crfull > :first-child{margin-top:0}
+.crfull > :last-child{margin-bottom:0}
+.crtable{overflow-x:auto; margin:0 0 12px}
+.crtable table{border-collapse:collapse; font-size:15px; line-height:1.4}
+.crtable td{border:1px solid var(--line); padding:6px 10px; vertical-align:top}
+.crintro{margin-bottom:34px}
+.crpaste{margin:10px 0 16px}
+/* the official rules have moved on from the owner's copy */
+.cralarm{margin:18px 0 4px; padding:16px 20px; background:var(--panel); border-left:4px solid var(--red)}
+.cralarm > b{font:500 20px/1.3 var(--cap); color:var(--red)}
+.cralarm > p{margin:4px 0 12px}
+.cralarm > details{margin-top:12px}
+.crpaste ol{margin:0 0 12px; padding-left:22px}
 
 @media (prefers-reduced-motion:no-preference){
   .dr-in{animation:rise .18s ease-out}
