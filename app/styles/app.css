@@ -252,6 +252,106 @@ table.odds{width:100%; border-collapse:collapse; font-size:14px}
 .dots i.on{background:currentColor; opacity:1}
 @media (max-width:560px){ .mx.bands th.band{min-width:84px} }
 
+/* battle: two sides, what's set about the attack, and the dice (routes/battle.tsx, components/battle-report.tsx) */
+.bt-sides{display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr); gap:20px 24px; align-items:start; padding-top:20px}
+.bt-side{min-width:0}
+.bt-side .field select{width:100%}
+.bt-swap{align-self:center}
+.bt-part{display:flex; gap:4px 16px; align-items:center; padding:8px 0; border-top:1px solid var(--line); font-size:14px; color:var(--soft)}
+.bt-part .nm{flex:1 1 0; min-width:0; color:var(--ink); font-size:15px; line-height:1.35}
+.bt-part .nm small{display:block; color:var(--soft); font-size:13px}
+.bt-part.gone .nm{color:var(--soft); text-decoration:line-through}
+.bt-part .count{flex:0 1 auto; display:flex; flex-wrap:wrap; justify-content:flex-end; gap:5px 16px}
+.bt-part label{white-space:nowrap}
+.bt-part input,.bt-arm input{flex:none; box-sizing:border-box; width:56px; padding:6px 8px; border:1px solid var(--edge); background:var(--bg); font:500 15px/1.3 var(--mono); text-align:right}
+.bt-do{margin-top:20px; border-top:1px solid var(--line)}
+.bt-do > .tog{padding:0}
+.bt-do .assume summary b{color:var(--ink); font-weight:600}
+.bt-do .assume summary .pill{margin-left:4px}
+.bt-do .assume .field select{min-width:0}
+.bt-do .modbar{gap:12px 16px; border-top:1px solid var(--line); margin-top:10px}
+.bt-arms{grid-column:1/-1}
+.bt-arms > div{display:grid; grid-template-columns:repeat(auto-fill,minmax(min(270px,100%),1fr)); gap:4px 28px; padding-bottom:6px}
+.bt-arms > div > .hint{grid-column:1/-1; margin:4px 0 0}
+.bt-arm{display:flex; gap:10px; align-items:flex-start; padding:5px 0; font-size:15px; line-height:1.4}
+.bt-arm small{display:block; color:var(--soft); font-size:13px}
+.bt-arm small.of{display:inline}
+.bt-arm.unused{color:var(--soft)}
+.bt-arm small.why{color:var(--gold)}
+.bt-rule{margin:8px 0 0; font-size:13.5px; line-height:1.45; color:var(--soft); white-space:pre-line; max-width:60ch}
+.bt-rule b{color:var(--ink); font-weight:600}
+.bt-roll{display:flex; flex-wrap:wrap; gap:12px 20px; align-items:center; margin-top:14px; padding:16px 20px; background:var(--panel); clip-path:var(--notch)}
+.bt-roll .btn{min-height:48px; padding:11px 24px; font-size:16px}
+.bt-odds{flex:1 1 320px; min-height:3em; display:flex; flex-direction:column; justify-content:center; font-size:15px; color:var(--soft)}
+.bt-odds p{margin:0}
+.bt-odds b{color:var(--ink); font-weight:600}
+.bt-result{scroll-margin-top:12px; margin-top:26px}
+.cards.bt-cards{grid-template-columns:repeat(2,minmax(0,1fr)); margin:0 0 14px}
+.bt-cards .card small.who{margin:0 0 4px}
+.bt-cards .won .big{color:var(--grn)}
+.bt-cards .lost .big{color:var(--red)}
+.bt-left{list-style:none; margin:12px 0 0; padding:0; font-size:14px}
+.bt-left li{display:flex; flex-wrap:wrap; gap:0 10px; padding:4px 0; border-top:1px solid var(--line)}
+.bt-left span{flex:1 1 auto}
+.bt-left b{font:500 14px/1.55 var(--mono)}
+.bt-left .gone{color:var(--soft)}
+.card .bt-left small{margin:0; font-size:13px; line-height:1.7}
+.bt-key{display:flex; flex-wrap:wrap; gap:6px 18px; margin:0 0 22px; font-size:14px; color:var(--soft)}
+.bt-key span{display:inline-flex; gap:7px; align-items:center}
+.bt-result section + section{margin-top:28px}
+.bt-weapons{list-style:none; margin:0; padding:0; display:grid; gap:10px}
+.bt-weapon{background:var(--panel); padding:12px 18px 14px}
+.bt-whead{display:flex; flex-wrap:wrap; justify-content:space-between; gap:0 16px; font-size:16px}
+.bt-whead b{font-weight:600}
+.bt-whead small{color:var(--soft); font-size:13.5px; margin-left:4px}
+.bt-whead .came{font-weight:600; color:var(--grn)}
+.bt-whead .came.none{font-weight:400; color:var(--soft)}
+.bt-whead .came.bad{color:var(--red)}
+.bt-notes{margin:0; font-size:13.5px; color:var(--grn)}
+.bt-step{display:grid; grid-template-columns:118px minmax(0,1fr) minmax(0,300px); gap:4px 14px; align-items:center; padding:7px 0 0; font-size:14.5px}
+.bt-step .nm{color:var(--soft)}
+.bt-step .nm b{margin-left:7px; font:500 14px/1.4 var(--mono); color:var(--ink)}
+.bt-step .so{grid-column:3}
+.bt-step .nm + .so{grid-column:2/-1}
+.bt-step .so small{color:var(--soft); font-size:13px}
+.bt-reset{margin:18px 0 0}
+.bt-small{max-width:88ch; margin-top:22px}
+/* one die: its pips are gradients, so a hundred of them are a hundred elements */
+.dice{display:flex; flex-wrap:wrap; gap:4px}
+.die{
+  --pip:var(--bg);
+  --tl:radial-gradient(circle at 27% 27%,var(--pip) 2.1px,#0000 2.6px); --tr:radial-gradient(circle at 73% 27%,var(--pip) 2.1px,#0000 2.6px);
+  --ml:radial-gradient(circle at 27% 50%,var(--pip) 2.1px,#0000 2.6px); --mr:radial-gradient(circle at 73% 50%,var(--pip) 2.1px,#0000 2.6px);
+  --bl:radial-gradient(circle at 27% 73%,var(--pip) 2.1px,#0000 2.6px); --br:radial-gradient(circle at 73% 73%,var(--pip) 2.1px,#0000 2.6px);
+  --cc:radial-gradient(circle at 50% 50%,var(--pip) 2.1px,#0000 2.6px);
+  display:inline-block; flex:none; width:22px; height:22px; border-radius:4px; background-color:var(--ink)
+}
+.die.v1{background-image:var(--cc)}
+.die.v2{background-image:var(--tl),var(--br)}
+.die.v3{background-image:var(--tl),var(--cc),var(--br)}
+.die.v4{background-image:var(--tl),var(--tr),var(--bl),var(--br)}
+.die.v5{background-image:var(--tl),var(--tr),var(--cc),var(--bl),var(--br)}
+.die.v6{background-image:var(--tl),var(--tr),var(--ml),var(--mr),var(--bl),var(--br)}
+.die.no{--pip:#8a8b80; background-color:transparent; box-shadow:inset 0 0 0 1px var(--edge)}
+.die.crit{background-color:var(--gold)}
+.die.again{border-bottom:3px solid var(--grn); height:25px; margin-bottom:-3px; background-size:100% 22px; background-repeat:no-repeat}
+@media (max-width:760px){
+  .bt-sides{grid-template-columns:minmax(0,1fr); gap:14px}
+  .bt-swap{justify-self:start}
+  .bt-roll{padding:14px}
+  .bt-roll .btn{flex:1 1 100%}
+  .bt-weapon{padding:12px 14px}
+  .bt-step{grid-template-columns:96px minmax(0,1fr)}
+  .bt-step .so,.bt-step .nm + .so{grid-column:2}
+}
+@media (max-width:560px){ .cards.bt-cards{grid-template-columns:minmax(0,1fr)} }
+@media (prefers-reduced-motion:no-preference){
+  .bt-step .die{animation:tumble .32s calc(var(--step)*.16s + var(--i)*12ms) ease-out both}
+  .bt-step .so{animation:settle .2s calc(var(--step)*.16s + .25s) both}
+  @keyframes tumble{from{transform:translateY(-10px) rotate(-140deg) scale(.5); opacity:0} to{transform:none; opacity:1}}
+  @keyframes settle{from{opacity:0} to{opacity:1}}
+}
+
 /* findings */
 .findings{display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:14px 28px; margin:24px 0 4px; padding:0; list-style:none}
 .findings li{border-left:2px solid var(--grn); padding:1px 0 1px 14px; font-size:15px}

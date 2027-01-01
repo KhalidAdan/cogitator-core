@@ -20,6 +20,9 @@ export default [
     route(":listId/export.json", "routes/list.export.ts")
   ]),
 
+  // one unit against another, rolled out with dice
+  route("battle", "routes/battle.tsx"),
+
   ...prefix("library", [
     index("routes/library.tsx"),
     route(":ruleId", "routes/library.rule.tsx")

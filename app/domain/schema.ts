@@ -239,6 +239,8 @@ export const Target = Schema.Struct({
   fnp: Schema.Number,
   /** Damage reduction. */
   dr: Schema.Number,
+  /** Always in cover against ranged attacks, Ignores Cover or not. No benchmark has it; a unit from a list can. */
+  stealth: opt(Schema.Boolean),
   /** Space-separated, upper case. */
   kw: Schema.String,
   cls: Schema.Literals(["inf", "veh"])

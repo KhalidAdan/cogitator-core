@@ -7,11 +7,12 @@ app/
   domain/            pure TypeScript, runs on server and in the browser
     schema.ts          the data model as Effect schemas (Unit, Weapon, Rule, Fx, Target, Opts…)
     engine.ts          what reaches an attacker (modifier bar scopes, rules, marks), and a unit's total
-    attack.ts          one weapon against one target: resolve the effects, roll, explain
+    attack.ts          one weapon against one target: resolve the effects, plan the attack, average it, explain
     ledger.ts          view model: matrix, findings, rule-chip states, heat colours
     bands.ts           coverage by toughness band, built from the matrix
     clear.ts           how much of a target one activation clears and how often it wipes it, attack by attack
     spread.ts          the chance of every result one activation can have, the range most of them fall in, and the overkill past a wipe, from the same odds
+    battle.ts          one unit of a list against a unit of another with real dice: who takes each wound, who is left to fight back
     book.ts            the rule book a list is scored with: the library, with the list's own rules over it, matched by name
     options.ts         defaults, presets, and the intent reducer for option changes
     keywords.ts        weapon ability strings ↔ the engine's kw object
@@ -26,7 +27,7 @@ app/
     access.ts          the checks actions make: signed in, the site's owner, this list's owner
     mcp/               the MCP endpoint for AI agents (/mcp): a small Streamable HTTP server of tools and prompts; the read tools, and the owner's save_rule, translate_rules prompt and three more
     library.ts         saving a rule to the library: the rule editor's form and the MCP's save_rule share it
-    cookies.ts         a visitor's switches on lists they can't change, and their last-opened list
+    cookies.ts         a visitor's switches on lists they can't change, their last-opened list, and the two lists last in a battle
     memo.ts            in-memory caches for what can't change: a snapshot's datasheets, a stored Field Manual page
     updates.ts         one "check for updates" over both sources, and whether they agree
     db/                migrations; the Durable Object's SQLite (DurableDb.ts) and node:sqlite for tests (Db.ts)
@@ -70,8 +71,11 @@ Moving between the matrix, a dossier and the rules matrix, or opening a rule car
 `attackUnit(unit, target, opts)` is called once per matrix cell, so the work that doesn't depend on the target is done once per unit and set of options (`prepare` in engine.ts): which rules reach each weapon, the modifier bar's settings for it, the attacker's keywords. Then each weapon goes through the attack sequence in attack.ts:
 
 1. **Resolve.** Everything that changes the attack is an effect clause: each rule's `fx`, the modifier bar (translated into a clause once), the Order the unit is under (a library rule, picked in the bar), and the core abilities that work as modifiers (Heavy, Lance, Twin-linked). Clauses whose *when* fields match are added into one `Profile` by the vocabulary in fx.ts, which says how each field combines: hit and wound modifiers summed and capped at ±1, the strongest re-roll, the best of a granted ability.
-2. **Roll.** Attacks, hit, wound, save and damage are small functions of the weapon, the target and the profile. No text.
-3. **Explain.** The breakdown's notes are written last, from the profile and what each roll found.
+2. **Plan.** Attacks, hit, wound, AP and damage are small functions of the weapon, the target and the profile, and together they are an `AttackPlan`: everything about the attack except the dice. No text.
+3. **Average.** `scoreWeapon` turns the plan into the matrix's numbers, and into the chances clear.ts and spread.ts follow.
+4. **Explain.** The breakdown's notes are written last, from the plan.
+
+battle.ts takes the same plan and rolls it, with a die passed in: fair ones on the page, a seeded one for the forecast, loaded ones in the tests. It adds what a benchmark target doesn't have: several datasheets in a unit, losses, and a reply.
 
 A new effect field is a line in the `Fx` schema, an entry in fx.ts's table (the compiler requires one; it holds the field's test or addition, its words, its editor help and the kind of input the rule editor shows for it), and the arithmetic that reads it. The rule editor (`components/effect-editor.tsx`) builds its clauses from the same table.
 
@@ -170,6 +174,7 @@ The `wh_*` tables, the loader and the change report are all generated from one r
 | `rules-copy.test.ts` | splitting a paste into rules, the owner's copy, and who is sent what |
 | `clear.test.ts` | the clear matrix: small cases by hand, against the matrix's averages, and against a simulation |
 | `spread.test.ts` | the dice spread and its overkill: against the binomial, the clear matrix on the whole reference list, and a simulation result by result |
+| `battle.test.ts` | battle mode: loaded dice by hand, who takes the wounds, what the survivors still carry, and real lists rolled thousands of times against the exact odds |
 | `db.test.ts` | migrations, seed (and upgrading an older database, which drops the lists that used to ship), repositories, typed errors |
 | `mfm.test.ts` | the Field Manual reader and parser, version comparison, and pricing lists from it (against the saved pages when present) |
 | `wahapedia.test.ts` | the CSV dialect, the change report, points tiers; and against the real export: loading, diffing, datasheet queries, the list check, rule linking |

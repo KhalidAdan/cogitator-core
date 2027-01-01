@@ -78,8 +78,10 @@ function tally(weapons: ReadonlyArray<AttackRow>, t: Pick<Target, "N" | "W">): A
   return chances
 }
 
-export function spreadOf(weapons: ReadonlyArray<AttackRow>, t: Pick<Target, "N" | "W">): Spread {
-  const chances = tally(weapons, t)
+export const spreadOf = (weapons: ReadonlyArray<AttackRow>, t: Pick<Target, "N" | "W">): Spread => spreadFrom(tally(weapons, t), t.N > 1 ? "model" : "wound")
+
+/** The spread of any results, from the percentage chance of each: none gone, one, two, up to all of them. */
+export function spreadFrom(chances: ReadonlyArray<number>, counts: Spread["counts"]): Spread {
   const of = chances.length - 1
   const outcomes: Array<Outcome> = []
   let orMore = 0
@@ -90,7 +92,7 @@ export function spreadOf(weapons: ReadonlyArray<AttackRow>, t: Pick<Target, "N" 
   }
   const mean = chances.reduce((s, c, gone) => s + (c / 100) * gone, 0)
   return {
-    counts: t.N > 1 ? "model" : "wound",
+    counts,
     of,
     outcomes,
     mean,

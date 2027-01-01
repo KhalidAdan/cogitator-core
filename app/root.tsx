@@ -135,6 +135,11 @@ function TopBar({ viewer }: { viewer: Viewer | null }) {
       </Link>
       <div className="toplinks">
         <NavLink to="/lists" prefetch="intent">Lists</NavLink>
+        {viewer ? (
+          <NavLink to="/battle" prefetch="intent">
+            Battle
+          </NavLink>
+        ) : null}
         <NavLink to="/library" prefetch="intent">Rules library</NavLink>
         <NavLink to="/database" prefetch="intent">Database</NavLink>
         {viewer ? (

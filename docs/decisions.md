@@ -697,6 +697,24 @@ Summaries weren't enough: you wanted the whole rules, searchable, on your own si
 - **The summaries are still stored,** for an account without the full rules.
 - **There's no page for people without an account.** One was built, a search that showed rules on Games Workshop's own page, and dropped the same day: there is only your account, and their cookie notice came back on every visit.
 
+### D-74. Battle: one unit into another, rolled out (1 January, your idea)
+
+You wanted quicker games: pick your unit, pick theirs, say you're charging, and see every hit, wound, save and point of damage at once. **Battle** is in the top bar for anyone signed in.
+
+- **One attack sequence, two readers.** You asked whether there was a core to pull out, and there was. attack.ts used to go straight from a weapon to its average. It now stops halfway at a *plan* (`planAttack`): attacks, what hits, what wounds, the AP, the damage, and the rules behind each. The matrix averages the plan and `battle.ts` rolls it, so a rule translated for one works in the other. The matrix's numbers haven't moved: the 72,618 cells still match the POC.
+- **What battle.ts adds is a real target.** The benchmarks are one profile; a unit from a list has a leader in it, models already lost, and a turn to hit back. Wounds go where the core rules put them: the bodyguard's Toughness while any of it stands, saves from the lowest roll up, the wounded model first, Characters last unless Precision picks one, mortal wounds after the rest. Losing a leader loses its rules.
+- **The dice are fair and the odds are real.** Rolls come from the browser's cryptographic randomness. The tests roll real lists 3,000 times a matchup and hold the results to the clear matrix's exact odds.
+- **A forecast beside the button.** A thousand practice rolls say what usually happens, and after a roll, how often it goes that well. It's rolled rather than worked out like the dice spread, because leaders, losses and a reply that depends on who survives are more than those odds follow.
+- **In melee the survivors fight back,** unless you say not to. "Keep these losses" carries both units' losses into the next fight, in this browser only. Nothing is written to either list.
+- **One person drives (your call).** Both lists are ones you imported, or opened by link. There is no sharing a battle between two accounts.
+
+What it leaves to the players:
+
+- **Defensive rules are set by hand.** The library models what a rule does for the attacker. The battle applies saves, invulnerable saves, "Feel No Pain X+" and Stealth by itself. Anything else the target has that reads like it protects it ("-1 to wound rolls") is shown with its text, beside the controls to apply it.
+- **No charge roll, Stratagems or Command Re-rolls.** It starts once the charge is made.
+- **Weapons are used biggest hitter first, and the plainest models die first.** A roster doesn't say who stands where. The number of models using each weapon can be changed.
+- **Feel No Pain is rolled for all the damage.** The matrix stops at the wounds a model has, which slightly favours the target (D-58). Real dice follow the rule.
+
 ---
 
 ## Things I chose not to do

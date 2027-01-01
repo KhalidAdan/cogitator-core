@@ -5,6 +5,7 @@
  *   out, or someone else's list): kept per list in a cookie, so the matrix
  *   answers them without touching the list itself.
  * - The list they last opened, so `/` takes them back to it.
+ * - The two lists they last had in a battle, so /battle opens on them.
  */
 import { Option, Schema } from "effect"
 import { createCookie } from "react-router"
@@ -33,3 +34,14 @@ export async function readActiveList(request: Request): Promise<string | null> {
 }
 
 export const writeActiveList = (request: Request, listId: string) => activeList.serialize(listId, { secure: secure(request) })
+
+const battleLists = createCookie("battle-lists", { path: "/", sameSite: "lax", httpOnly: true, maxAge: 60 * 60 * 24 * 90 })
+
+/** The lists last set against each other, yours first. */
+export async function readBattleLists(request: Request): Promise<{ you?: string; foe?: string }> {
+  const v: unknown = await battleLists.parse(request.headers.get("Cookie"))
+  const [you, foe] = Array.isArray(v) ? v.map((x) => (typeof x === "string" ? x : undefined)) : []
+  return { you, foe }
+}
+
+export const writeBattleLists = (request: Request, you: string, foe: string) => battleLists.serialize([you, foe], { secure: secure(request) })

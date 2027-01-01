@@ -286,6 +286,9 @@ function prepare(unit: Unit, opts: Opts, ctx: EngineContext): Prepared {
   return out
 }
 
+/** A unit's weapons with everything that reaches each, for working out its attacks one weapon at a time (battle.ts). */
+export const armedWeapons = (unit: Unit, opts: Opts, ctx: EngineContext): ReadonlyArray<Armed> => prepare(unit, opts, ctx).weapons
+
 export function attackUnit(unit: Unit, tgt: Target, opts: Opts, ctx: EngineContext, phase?: Opts["phase"]): AttackResult {
   phase = phase || opts.phase
   const prepared = prepare(unit, opts, ctx)

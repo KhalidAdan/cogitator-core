@@ -7,10 +7,15 @@
  *    effect clauses, read through the vocabulary in fx.ts, so they combine by
  *    the same rules: hit and wound modifiers capped at ±1, the strongest
  *    re-roll, the best of a granted ability.
- * 2. **the rolls**: attacks, hit, wound, save, damage. Arithmetic on the
- *    weapon, the target and the profile; no words.
- * 3. **explain**: the notes on the breakdown, from the profile and what each
- *    roll found.
+ * 2. **plan**: what every roll needs: how many attacks, hits on a 3+, wounds on
+ *    a 4+, the AP, the damage. Arithmetic on the weapon, the target and the
+ *    profile; no words, and no dice yet.
+ * 3. **the averages**: what those rolls come to, as means and chances, for the
+ *    matrix, the clear matrix and the dice spread.
+ * 4. **explain**: the notes on the breakdown, from the plan.
+ *
+ * The plan is what the whole app shares. Everything here averages it; battle.ts
+ * rolls it, one dice at a time.
  */
 import type { EffectiveRule, ResolvedMod } from "./engine"
 import { clause, type ClauseCtx, kwCond, type Profile, startProfile } from "./fx"
@@ -69,6 +74,17 @@ function distribution(x: Dice): Array<[number, number]> {
     dist = nd
   }
   return [...dist].map(([v, p]) => [v + add, p])
+}
+
+/** A die: a whole number from 1 to `sides`. */
+export type Roller = (sides: number) => number
+
+/** Roll a dice expression: what it comes to, and the faces when there were dice to roll. */
+export function rollDice(x: Dice, die: Roller): { readonly total: number; readonly faces: ReadonlyArray<number> } {
+  const m = typeof x === "number" ? null : x.trim().toUpperCase().match(DICE)
+  if (!m) return { total: avgDice(x), faces: [] }
+  const faces = Array.from({ length: m[1] ? +m[1] : 1 }, () => die(+m[2]))
+  return { total: faces.reduce((a, b) => a + b, 0) + (m[3] ? +m[3] : 0), faces }
 }
 
 export function woundNeed(S: number, T: number): number {
@@ -145,11 +161,22 @@ export interface Armed {
   readonly flags: Readonly<Record<string, boolean>>
 }
 
-export function scoreWeapon(a: Armed, tgt: Target, opts: Opts): Omit<AttackRow, "w"> {
+/** One weapon against one target, ready to roll: what each step of the attack sequence needs. */
+export interface AttackPlan {
+  readonly volley: Volley
+  readonly hit: HitTest
+  readonly wound: WoundTest
+  /** The attack's AP, as a positive number: what it takes off an armour save. */
+  readonly ap: number
+  readonly damage: DamageTest
+  /** What the rules, the modifier bar and the core abilities added up to, for the notes. */
+  readonly profile: Profile
+}
+
+export function planAttack(a: Armed, tgt: Target, opts: Opts): AttackPlan {
   const { w, md } = a
   const ranged = w.t === "r"
   const targetKw = targetKeywords(tgt, opts)
-  const kw = abilitiesAgainst(w, targetKw)
   const c: ClauseCtx = {
     ranged,
     flags: a.flags,
@@ -159,38 +186,51 @@ export function scoreWeapon(a: Armed, tgt: Target, opts: Opts): Omit<AttackRow, 
     weaponKw: w.kw ?? {},
     cover: md.cover
   }
-  const baseRf: number = kw.rf || 0
-  const p = resolve(kw, md, a.rules, c)
+  const p = resolve(abilitiesAgainst(w, targetKw), md, a.rules, c)
+  return {
+    volley: volleyOf(w, p, tgt, ranged, md.half),
+    hit: hitTest(w, p, ranged, md.cover, !!tgt.stealth),
+    wound: woundTest(w, p, tgt, targetKw),
+    ap: Math.max(0, (w.AP || 0) + p.ap),
+    damage: damageTest(w, p, md.half),
+    profile: p
+  }
+}
 
-  const volley = attacksRoll(w, p, tgt, ranged, md.half)
-  const hit = hitRoll(w, p, ranged, md.cover)
-  const wound = woundRoll(w, p, tgt, targetKw, hit)
-  const pass = saveRoll(w, p, tgt)
-  const damage = damageRoll(w, p, tgt, md.half)
+export function scoreWeapon(a: Armed, tgt: Target, opts: Opts): Omit<AttackRow, "w"> {
+  const { w } = a
+  const plan = planAttack(a, tgt, opts)
+  const { extra } = plan.volley
+
+  const attacks = w.n * (avgDice(w.A) + extra)
+  const hit = hitChances(plan.hit)
+  const wound = woundChances(plan.wound, hit)
+  const pass = saveFails(saveTest(plan.ap, tgt))
+  const damage = damageChances(plan.damage, tgt)
 
   const unsavedPerAttack = wound.normal * pass + wound.mortal
-  const dealt = volley.attacks * (wound.normal * pass * damage.normal + wound.mortal * damage.mortal) * damage.fnp
+  const dealt = attacks * (wound.normal * pass * damage.normal + wound.mortal * damage.mortal) * damage.fnp
   const perHit = hit.perAttack ? wound.perAttack / hit.perAttack : 0
   const fail = wound.perAttack ? unsavedPerAttack / wound.perAttack : 0
-  const denom = volley.attacks * hit.perAttack * perHit * fail
+  const denom = attacks * hit.perAttack * perHit * fail
   return {
     models: w.n,
-    attacks: volley.attacks,
+    attacks,
     hit: hit.perAttack,
     hitChance: hit.normal + hit.crit,
-    susExtra: hit.crit * hit.sus,
+    susExtra: hit.crit * plan.hit.sus,
     lethalShare: hit.perAttack ? hit.autoWounds / hit.perAttack : 0,
     wound: perHit,
     fail,
     dmg: denom ? dealt / denom : damage.normal * damage.fnp,
     dealt,
-    notes: explain(md, baseRf, ranged, p, { volley, hit, wound, damage }),
+    notes: explain(a, plan),
     chances: {
-      perModel: diceDist(w.A).map(([v, pr]) => [v + volley.attacks / w.n - avgDice(w.A), pr] as const),
+      perModel: diceDist(w.A).map(([v, pr]) => [v + extra, pr] as const),
       normal: hit.normal,
       crit: hit.crit,
-      sus: hit.sus,
-      lethal: hit.lethal,
+      sus: plan.hit.sus,
+      lethal: plan.hit.lethal,
       wound: wound.rollSaves,
       mortal: wound.rollMortal,
       unsaved: pass,
@@ -281,30 +321,127 @@ function abilitiesAgainst(w: Weapon, targetKw: string): Record<string, any> {
   return kw
 }
 
-// ---------- 2. the rolls ----------
+// ---------- 2. plan ----------
 
 interface Volley {
-  readonly attacks: number
+  /** Attacks from each model on top of the weapon's own Attacks (which may be dice): rules, Blast, Cleave and Rapid Fire. */
+  readonly extra: number
   readonly blast: number
   readonly cleave: number
   readonly rapidFire: number
 }
 
-function attacksRoll(w: Weapon, p: Profile, tgt: Target, ranged: boolean, half: boolean): Volley {
-  let perModel = avgDice(w.A) + p.a
-  const blast = p.kw.blast ? Math.floor(tgt.N / 5) * (+p.kw.blast || 1) : 0
-  perModel += blast
-  const cleave = p.kw.cleave && !ranged ? Math.floor(tgt.N / 5) * (+p.kw.cleave || 1) : 0
-  perModel += cleave
+function volleyOf(w: Weapon, p: Profile, tgt: Target, ranged: boolean, half: boolean): Volley {
+  const perFive = (x: unknown) => Math.floor(tgt.N / 5) * (+(x as number) || 1)
+  const blast = p.kw.blast ? perFive(p.kw.blast) : 0
+  const cleave = p.kw.cleave && !ranged ? perFive(p.kw.cleave) : 0
   const rapidFire = ranged && half ? p.kw.rf || 0 : 0
-  perModel += rapidFire
-  return { attacks: w.n * perModel, blast, cleave, rapidFire }
+  return { extra: p.a + blast + cleave + rapidFire, blast, cleave, rapidFire }
 }
 
 /** How cover played out: ignored by the weapon, ignored by a rule, or worsening BS. */
 type CoverOutcome = "ic" | "rule" | "applied" | null
 
-interface HitRoll {
+interface HitTest {
+  /** Hits without rolling (Torrent), so never critically. */
+  readonly auto: boolean
+  /** Hits on this or better, with every modifier already in it. */
+  readonly need: number
+  /** Critical hits on this or better. */
+  readonly critOn: number
+  readonly reroll: Reroll | null
+  /** Extra hits from a critical hit; an average where the ability rolls for it (Sustained Hits D3). */
+  readonly sus: number
+  /** A critical hit wounds without rolling. */
+  readonly lethal: boolean
+  readonly cover: CoverOutcome
+}
+
+function hitTest(w: Weapon, p: Profile, ranged: boolean, cover: boolean, stealth: boolean): HitTest {
+  const abilities = { sus: p.kw.sus || 0, lethal: !!p.kw.lethal }
+  if (p.kw.torrent) return { auto: true, need: 1, critOn: p.critHit, reroll: null, cover: null, ...abilities }
+  const ignorePenalty = p.ignoresPenalties.length > 0
+  const hitMod = clamp(p.hitPlus + (ignorePenalty ? 0 : p.hitMinus), -1, 1)
+  let bs = w.sk - p.skill
+  let outcome: CoverOutcome = null
+  if (ranged && (cover || stealth)) {
+    // Ignores Cover doesn't work on Stealth (core rules 24.18)
+    if (p.kw.ic && !stealth) outcome = "ic"
+    else if (ignorePenalty) outcome = "rule"
+    else {
+      // 11th edition: cover worsens BS, a characteristic change rather than a modifier
+      bs += 1
+      outcome = "applied"
+    }
+  }
+  return { auto: false, need: Math.min(clamp(bs - hitMod, 2, 6), p.critHit), critOn: p.critHit, reroll: p.rrHit, cover: outcome, ...abilities }
+}
+
+interface WoundTest {
+  readonly need: number
+  /** Critical wounds on this or better: 6, or what an Anti ability makes it. */
+  readonly critOn: number
+  readonly reroll: Reroll | null
+  /** A critical wound is a mortal wound (Devastating Wounds). */
+  readonly dev: boolean
+  /** The Anti- ability that met this target, if any. */
+  readonly anti: readonly [string, number] | null
+}
+
+function woundTest(w: Weapon, p: Profile, tgt: Target, targetKw: string): WoundTest {
+  const need = clamp(woundNeed(w.S + p.s, tgt.T) - clamp(p.wound, -1, 1), 2, 6)
+  // the best of the weapon's Anti abilities that this target has the keyword for (or, for Anti-non-X, lacks it)
+  let anti: readonly [string, number] | null = null
+  if (p.kw.anti) {
+    for (const [k, n] of Object.entries(antiOf(p.kw.anti))) if (kwCond(antiCond(k), targetKw) && (!anti || n < anti[1])) anti = [k, n]
+  }
+  const critOn = anti ? Math.min(6, anti[1]) : 6
+  return { need: Math.min(need, critOn), critOn, reroll: p.rrWound, dev: !!p.kw.dev, anti }
+}
+
+export interface SaveTest {
+  /** Saved on this or better; 7 or more can't be. */
+  readonly need: number
+  /** The invulnerable save is the better of the two. */
+  readonly inv: boolean
+}
+
+/** The save a model makes against an attack: its armour after AP, or its invulnerable save when that's better. */
+export function saveTest(ap: number, on: Pick<Target, "Sv" | "inv">): SaveTest {
+  const sv = on.Sv + ap
+  return on.inv && on.inv < sv ? { need: on.inv, inv: true } : { need: sv, inv: false }
+}
+
+interface DamageTest {
+  /** The weapon's Damage, which may be dice. */
+  readonly D: Dice
+  /** Added to it: Melta and the rules. */
+  readonly add: number
+  readonly melta: number
+  readonly reroll: boolean
+}
+
+function damageTest(w: Weapon, p: Profile, half: boolean): DamageTest {
+  const melta = p.kw.melta && half ? p.kw.melta : 0
+  return { D: w.D, add: melta + p.d, melta, reroll: p.rrDmg && diceDist(w.D).length > 1 }
+}
+
+/**
+ * What a damage roll of `v` does to one model: its damage reduction taken off (but not off a mortal wound), and nothing
+ * past the wounds it has, since damage doesn't spill over.
+ */
+export function damageOn(d: DamageTest, on: Pick<Target, "W" | "dr">, v: number, mortal: boolean): number {
+  return Math.min(!mortal && on.dr ? Math.max(1, v + d.add - on.dr) : v + d.add, on.W)
+}
+
+/** The damage below which a roll is worth re-rolling: the first roll's mean. Null when it can't be. */
+export function rerollBelow(d: DamageTest, on: Pick<Target, "W" | "dr">, mortal: boolean): number | null {
+  return d.reroll ? diceDist(d.D).reduce((s, [v, pr]) => s + damageOn(d, on, v, mortal) * pr, 0) : null
+}
+
+// ---------- 3. the averages ----------
+
+interface HitChances {
   /** Chance of a normal hit and of a critical one, per attack. */
   readonly normal: number
   readonly crit: number
@@ -313,10 +450,6 @@ interface HitRoll {
   /** Hits that go on to roll to wound, per attack; lethal hits skip it. */
   readonly toWound: number
   readonly autoWounds: number
-  readonly sus: number
-  readonly lethal: boolean
-  readonly torrent: boolean
-  readonly cover: CoverOutcome
 }
 
 const reroll = (rr: Reroll | null, success: number, crit: number): [number, number] => {
@@ -325,49 +458,19 @@ const reroll = (rr: Reroll | null, success: number, crit: number): [number, numb
   return [success, crit]
 }
 
-function hitRoll(w: Weapon, p: Profile, ranged: boolean, cover: boolean): HitRoll {
-  const sus: number = p.kw.sus || 0
-  const lethal = !!p.kw.lethal
-  let normal: number
-  let crit: number
-  let outcome: CoverOutcome = null
-  if (p.kw.torrent) {
-    normal = 1
-    crit = 0
-  } else {
-    const ignorePenalty = p.ignoresPenalties.length > 0
-    const hitMod = clamp(p.hitPlus + (ignorePenalty ? 0 : p.hitMinus), -1, 1)
-    let bs = w.sk - p.skill
-    if (ranged && cover) {
-      if (p.kw.ic) outcome = "ic"
-      else if (ignorePenalty) outcome = "rule"
-      else {
-        // 11th edition: cover worsens BS, a characteristic change rather than a modifier
-        bs += 1
-        outcome = "applied"
-      }
-    }
-    const need = clamp(bs - hitMod, 2, 6)
-    const [success, c] = reroll(p.rrHit, (7 - Math.min(need, p.critHit)) / 6, (7 - p.critHit) / 6)
-    normal = success - c
-    crit = c
-  }
+function hitChances(t: HitTest): HitChances {
+  const [success, crit] = t.auto ? [1, 0] : reroll(t.reroll, (7 - t.need) / 6, (7 - t.critOn) / 6)
+  const normal = success - crit
   return {
     normal,
     crit,
-    perAttack: normal + crit * (1 + sus),
-    toWound: normal + crit * sus + (lethal ? 0 : crit),
-    autoWounds: lethal ? crit : 0,
-    sus,
-    lethal,
-    torrent: !!p.kw.torrent,
-    cover: outcome
+    perAttack: normal + crit * (1 + t.sus),
+    toWound: normal + crit * t.sus + (t.lethal ? 0 : crit),
+    autoWounds: t.lethal ? crit : 0
   }
 }
 
-interface WoundRoll {
-  /** The Anti- ability that met this target, if any. */
-  readonly anti: readonly [string, number] | null
+interface WoundChances {
   /** Wounds per attack that go to saves, and mortal wounds from Devastating Wounds. */
   readonly normal: number
   readonly mortal: number
@@ -377,37 +480,23 @@ interface WoundRoll {
   readonly rollMortal: number
 }
 
-function woundRoll(w: Weapon, p: Profile, tgt: Target, targetKw: string, hit: HitRoll): WoundRoll {
-  const need = clamp(woundNeed(w.S + p.s, tgt.T) - clamp(p.wound, -1, 1), 2, 6)
-  // the best of the weapon's Anti abilities that this target has the keyword for (or, for Anti-non-X, lacks it)
-  let anti: readonly [string, number] | null = null
-  if (p.kw.anti) {
-    for (const [k, n] of Object.entries(antiOf(p.kw.anti))) if (kwCond(antiCond(k), targetKw) && (!anti || n < anti[1])) anti = [k, n]
-  }
-  const critOn = anti ? Math.min(6, anti[1]) : 6
-  const [success, crit] = reroll(p.rrWound, (7 - Math.min(need, critOn)) / 6, (7 - critOn) / 6)
+function woundChances(t: WoundTest, hit: HitChances): WoundChances {
+  const [success, crit] = reroll(t.reroll, (7 - t.need) / 6, (7 - t.critOn) / 6)
   const rolled = hit.toWound * success
   const crits = hit.toWound * crit
-  const dev = !!p.kw.dev
   return {
-    anti,
-    normal: (dev ? rolled - crits : rolled) + hit.autoWounds,
-    mortal: dev ? crits : 0,
+    normal: (t.dev ? rolled - crits : rolled) + hit.autoWounds,
+    mortal: t.dev ? crits : 0,
     perAttack: rolled + hit.autoWounds,
-    rollSaves: dev ? success - crit : success,
-    rollMortal: dev ? crit : 0
+    rollSaves: t.dev ? success - crit : success,
+    rollMortal: t.dev ? crit : 0
   }
 }
 
 /** Chance a wound gets past the save. */
-function saveRoll(w: Weapon, p: Profile, tgt: Target): number {
-  const sv = tgt.Sv + Math.max(0, (w.AP || 0) + p.ap)
-  const need = tgt.inv ? Math.min(sv, tgt.inv) : sv
-  return need >= 7 ? 1 : clamp((need - 1) / 6, 0, 1)
-}
+const saveFails = (t: SaveTest): number => (t.need >= 7 ? 1 : clamp((t.need - 1) / 6, 0, 1))
 
-interface DamageRoll {
-  readonly melta: number
+interface DamageChances {
   /** Expected damage per unsaved wound, and per mortal wound. */
   readonly normal: number
   readonly mortal: number
@@ -418,55 +507,27 @@ interface DamageRoll {
   readonly mortalDist: Dist
 }
 
-/** A damage roll's outcomes: a low roll is re-rolled on the rule `expect` uses, so the two agree on the mean. */
-function outcomes(dist: Dist, f: (v: number) => number, rerollBelow: number | null): Dist {
-  const out = new Map<number, number>()
-  const add = (v: number, pr: number) => out.set(v, (out.get(v) ?? 0) + pr)
-  const again = rerollBelow === null ? 0 : dist.reduce((s, [v, pr]) => (f(v) < rerollBelow ? s + pr : s), 0)
-  for (const [v, pr] of dist) {
-    if (rerollBelow === null || f(v) >= rerollBelow) add(f(v), pr)
-    add(f(v), again * pr)
-  }
-  return [...out].filter(([, pr]) => pr > 0)
-}
-
-function damageRoll(w: Weapon, p: Profile, tgt: Target, half: boolean): DamageRoll {
-  const melta = p.kw.melta && half ? p.kw.melta : 0
-  const add = melta + p.d
-  const dist = diceDist(w.D)
-  // no spill-over: damage beyond the model's wounds is lost
-  const normal = (v: number) => Math.min(tgt.dr ? Math.max(1, v + add - tgt.dr) : v + add, tgt.W)
-  const mortal = (v: number) => Math.min(v + add, tgt.W)
-  const firstRoll = (f: (v: number) => number) => dist.reduce((s, [v, pr]) => s + f(v) * pr, 0)
-  const expect = (f: (v: number) => number) => {
-    let e = firstRoll(f)
-    if (p.rrDmg && dist.length > 1) {
-      // optimal single re-roll: keep anything at or above the first roll's mean
-      const e1 = e
-      e = 0
-      for (const [v, pr] of dist) e += Math.max(f(v), e1) * pr
+function damageChances(d: DamageTest, tgt: Target): DamageChances {
+  const rolls = diceDist(d.D)
+  const spread = (mortal: boolean): Dist => {
+    const below = rerollBelow(d, tgt, mortal)
+    const on = (v: number) => damageOn(d, tgt, v, mortal)
+    const out = new Map<number, number>()
+    const add = (v: number, pr: number) => out.set(v, (out.get(v) ?? 0) + pr)
+    const again = below === null ? 0 : rolls.reduce((s, [v, pr]) => (on(v) < below ? s + pr : s), 0)
+    for (const [v, pr] of rolls) {
+      if (below === null || on(v) >= below) add(on(v), pr)
+      add(on(v), again * pr)
     }
-    return e
+    return [...out].filter(([, pr]) => pr > 0)
   }
-  const spread = (f: (v: number) => number) => outcomes(dist, f, p.rrDmg && dist.length > 1 ? firstRoll(f) : null)
-  return {
-    melta,
-    normal: expect(normal),
-    mortal: expect(mortal),
-    fnp: tgt.fnp ? (tgt.fnp - 1) / 6 : 1,
-    dist: spread(normal),
-    mortalDist: spread(mortal)
-  }
+  const mean = (dist: Dist) => dist.reduce((s, [v, pr]) => s + v * pr, 0)
+  const dist = spread(false)
+  const mortalDist = spread(true)
+  return { normal: mean(dist), mortal: mean(mortalDist), fnp: tgt.fnp ? (tgt.fnp - 1) / 6 : 1, dist, mortalDist }
 }
 
-// ---------- 3. explain ----------
-
-interface Rolls {
-  readonly volley: Volley
-  readonly hit: HitRoll
-  readonly wound: WoundRoll
-  readonly damage: DamageRoll
-}
+// ---------- 4. explain ----------
 
 /** The modifier bar in a few words, when it is set for this weapon. */
 function barNote(md: ResolvedMod, baseRf: number, ranged: boolean): string | null {
@@ -486,9 +547,11 @@ function barNote(md: ResolvedMod, baseRf: number, ranged: boolean): string | nul
 }
 
 /** The breakdown's notes, in the order of the attack sequence. */
-function explain(md: ResolvedMod, baseRf: number, ranged: boolean, p: Profile, r: Rolls): Array<string> {
+export function explain(a: Armed, r: AttackPlan): Array<string> {
+  const p = r.profile
   const notes: Array<string> = []
-  const bar = barNote(md, baseRf, ranged)
+  // the weapon's own Rapid Fire, which a rule or the bar may have raised
+  const bar = barNote(a.md, a.w.kw?.rf || 0, a.w.t === "r")
   if (bar) notes.push(bar)
   notes.push(...p.named)
 
@@ -500,22 +563,22 @@ function explain(md: ResolvedMod, baseRf: number, ranged: boolean, p: Profile, r
   const ignoring = p.ignoresPenalties[0]
   if (p.core.includes("Heavy")) notes.push("Heavy")
   if (p.shown.skill) notes.push(`${p.shown.skill > 0 ? "+" : "−"}${Math.abs(p.shown.skill)} BS/WS`)
-  if (ignoring && p.hitMinus < 0 && !r.hit.torrent) notes.push(`${ignoring}: ignores the penalty to hit`)
-  if (r.hit.torrent) notes.push("Torrent")
+  if (ignoring && p.hitMinus < 0 && !r.hit.auto) notes.push(`${ignoring}: ignores the penalty to hit`)
+  if (r.hit.auto) notes.push("Torrent")
   else {
     if (r.hit.cover === "ic") notes.push("Ignores cover")
     else if (r.hit.cover === "rule") notes.push(`${ignoring}: ignores the cover penalty`)
     else if (r.hit.cover === "applied") notes.push("Cover −1 BS")
     if (p.critHit < 6) notes.push(`Critical hits on ${p.critHit}+`)
   }
-  if (r.hit.sus && r.hit.crit) notes.push(`Sustained ${r.hit.sus}`)
-  if (r.hit.lethal && r.hit.crit) notes.push("Lethal Hits")
+  if (r.hit.sus && !r.hit.auto) notes.push(`Sustained ${r.hit.sus}`)
+  if (r.hit.lethal && !r.hit.auto) notes.push("Lethal Hits")
 
   if (p.shown.s) notes.push(`+${p.shown.s} S`)
   if (p.core.includes("Lance")) notes.push("Lance")
   if (r.wound.anti) notes.push(`Anti-${String(r.wound.anti[0]).toLowerCase()} ${r.wound.anti[1]}+`)
   if (p.rrWound === "all" && p.kw.tl) notes.push("Twin-linked")
-  if (p.kw.dev && r.wound.mortal) notes.push("Devastating")
+  if (r.wound.dev) notes.push("Devastating")
 
   if (p.shown.ap) notes.push(`+${p.shown.ap} AP`)
   if (r.damage.melta) notes.push(`Melta +${r.damage.melta}`)

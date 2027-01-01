@@ -52,6 +52,31 @@ export function Seg({
   )
 }
 
+/** The same segmented control for a page that keeps the choice itself, with nothing to post. */
+export function PickSeg<V extends Value>({
+  value,
+  options,
+  onPick,
+  small,
+  label
+}: {
+  value: V
+  options: ReadonlyArray<readonly [V, string]>
+  onPick: (v: V) => void
+  small?: boolean
+  label: string
+}) {
+  return (
+    <div className={"seg" + (small ? " sm" : "")} role="group" aria-label={label}>
+      {options.map(([v, l]) => (
+        <button key={String(v)} type="button" aria-pressed={value === v} onClick={() => onPick(v)}>
+          {l}
+        </button>
+      ))}
+    </div>
+  )
+}
+
 /** A checkbox that posts as soon as it changes. `field` is the form field its state is sent as. */
 export function Toggle({
   action,
@@ -177,7 +202,7 @@ const RR = [
 
 type ModControl = readonly [key: keyof Mod, label: string, options: ReadonlyArray<readonly [Value, string]>, note?: string]
 
-const MOD_GROUPS: ReadonlyArray<ReadonlyArray<ModControl>> = [
+export const MOD_GROUPS: ReadonlyArray<ReadonlyArray<ModControl>> = [
   [
     ["hit", "Hit", N, "Net change capped at ±1"],
     ["wound", "Wound", N, "Net change capped at ±1"],
@@ -222,7 +247,7 @@ const MOD_GROUPS: ReadonlyArray<ReadonlyArray<ModControl>> = [
   ]
 ]
 
-function modSummary(m: Mod, orders: ReadonlyArray<OrderInfo>): string {
+export function modSummary(m: Mod, orders: ReadonlyArray<OrderInfo>): string {
   const p: Array<string> = []
   if (m.order) p.push(`under ${orders.find((o) => o.id === m.order)?.label ?? m.order}`)
   if (m.hit) p.push(`${m.hit > 0 ? "+" : "−"}1 hit`)
