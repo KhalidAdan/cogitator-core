@@ -303,4 +303,27 @@ describe("detachments the seed learns after lists with them were saved", () => {
       yield* seed
       expect((yield* lists.get(id)).armyRules).toEqual(["ard-as-nails", "mob-handed-brutality"])
     }).pipe(Effect.provide(Unseeded)))
+
+  it.effect("add Bully Boyz to a list that already had its other detachments", () =>
+    Effect.gen(function*() {
+      const lists = yield* Lists
+      yield* seed
+      const id = yield* lists.create({
+        meta: { name: "Nobz", faction: "Orks", detachments: ["Brute Bosses", "Kult of Speed", "Bully Boyz"] },
+        groups: {},
+        armyRules: ["ard-as-nails", "adrenaline-junkies"],
+        rules: {},
+        units: [
+          { ...unit("nobz", "Nobz", ["INFANTRY", "EXPLOSIVES"]), rules: ["ammo-runts"] },
+          unit("meganobz-a", "Meganobz A", ["INFANTRY"]),
+          unit("bannernob", "Bannernob", ["INFANTRY", "CHARACTER"])
+        ]
+      })
+      yield* (yield* Settings).set(SEED_VERSION, "16")
+      yield* seed
+      const after = yield* lists.get(id)
+      expect(after.armyRules).toEqual(["ard-as-nails", "adrenaline-junkies", "displays-of-savagery"])
+      expect(after.units.map((u) => u.rules)).toEqual([["ammo-runts", "displays-of-savagery"], ["displays-of-savagery"], []])
+      expect((yield* (yield* Rules).get("displays-of-savagery")).status).toBe("draft")
+    }).pipe(Effect.provide(Unseeded)))
 })

@@ -710,10 +710,20 @@ You wanted quicker games: pick your unit, pick theirs, say you're charging, and 
 
 What it leaves to the players:
 
-- **Defensive rules are set by hand.** The library models what a rule does for the attacker. The battle applies saves, invulnerable saves, "Feel No Pain X+" and Stealth by itself. Anything else the target has that reads like it protects it ("-1 to wound rolls") is shown with its text, beside the controls to apply it.
+- **Defensive rules are set by hand.** The library models what a rule does for the attacker. The battle applies saves, invulnerable saves, "Feel No Pain X+" and Stealth by itself, and has a switch for the Waaagh! (D-75). Anything else the target has that reads like it protects it ("-1 to wound rolls") is shown with its text, beside the controls to apply it.
 - **No charge roll, Stratagems or Command Re-rolls.** It starts once the charge is made.
 - **Weapons are used biggest hitter first, and the plainest models die first.** A roster doesn't say who stands where. The number of models using each weapon can be changed.
 - **Feel No Pain is rolled for all the damage.** The matrix stops at the wounds a model has, which slightly favours the target (D-58). Real dice follow the rule.
+
+### D-75. Bully Boyz, the Waaagh!, and rules that are waiting (1 January, your call)
+
+Kor'sarro into the Nobz of "Brakes Iz' for Grots" came out too kind to Kor'sarro. Both wordings are the same in Wahapedia's 30 December export.
+
+- **Displays of Savagery was missing.** The app didn't know the Bully Boyz detachment, so the Nobz fought without their Sustained Hits 1, in the matrix as well. It's in the library now, as a draft. Nobz and Meganobz units get it by name, as Boyz do in Green Tide (D-60), and lists saved before get it once, on the upgrade to seed v17.
+- **A Waaagh! is a switch on a unit's side of the battle,** not on the attack against it. It's the unit that is riled up, so one tick gives it the 5+ invulnerable save whether it's attacked or hitting back, and sets "Riled up" for rules that wait for it (Even More Dakka). It stays on when you pick another unit of that list, as the War Cry reaches the whole army. It goes by the ability's name: 40k.app's rosters print "Waaagh!" without its text, which is why nothing said to check it.
+- **A rule that changes nothing isn't ticked.** Might Is Right was ticked for a reply, where nobody charged. The dice had it right. Now it's unticked and says what it needs. The same goes for a rule that gives Lance, which the notes used to credit without a charge, here and in the matrix's breakdown.
+
+'Ard as Nails still isn't rolled: a Warboss killed before his unit has fought stays to fight on a 3+ (2+ riled up), and the players roll that.
 
 ---
 

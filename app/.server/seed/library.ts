@@ -380,6 +380,22 @@ export const LIBRARY_RULES: ReadonlyArray<LibraryRule> = [
     }
   },
   {
+    // (1 January 2027; the wording in Wahapedia's 30 December export.) Nobz and Meganobz are datasheets, not keywords, so
+    // the grants go by name.
+    id: "displays-of-savagery",
+    faction: "ORK",
+    status: "draft",
+    rule: {
+      nm: "Displays of Savagery",
+      src: "Bully Boyz",
+      scope: "unit",
+      dmg: true,
+      reach: "Nobz and Meganobz units",
+      txt: "Bully Boyz detachment rule. Nobz and Meganobz units' melee attacks have Sustained Hits 1. A leader or Support character in the unit benefits too, as part of that unit.",
+      fx: [{ phase: "melee", grant: { sus: 1 } }]
+    }
+  },
+  {
     id: "adrenaline-junkies",
     faction: "ORK",
     status: "note",

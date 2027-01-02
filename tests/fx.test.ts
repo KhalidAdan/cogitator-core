@@ -168,6 +168,21 @@ describe("clauses from different places combine by the same rules", () => {
     expect(FX_HELP.find(([k]) => k === "grant")![1]).toMatch(/blast \(Blast X\)/)
   })
 
+  it("names a rule that grants Lance or Heavy only when the ability does something", () => {
+    const rules: RuleBook = {
+      lance: { nm: "For the Khan!", src: "Army", dmg: true, txt: "", fx: [{ phase: "melee", grant: { lance: 1 } }] },
+      heavy: { nm: "Dug In", src: "Army", dmg: true, txt: "", fx: [{ phase: "ranged", grant: { heavy: 1 } }] },
+      more: { nm: "Lance and Lethal", src: "Army", dmg: true, txt: "", fx: [{ phase: "melee", grant: { lance: 1, lethal: 1 } }] }
+    }
+    const u = unit({ rules: Object.keys(rules) })
+    const named = (flags: Record<string, boolean>, weapon: string) =>
+      (row(u, opts({ flags }), rules, weapon).notes ?? []).filter((n) => Object.values(rules).some((r) => r.nm === n))
+    expect(named({}, "Blade")).toEqual(["Lance and Lethal"])
+    expect(named({ charged: true }, "Blade")).toEqual(["For the Khan!", "Lance and Lethal"])
+    expect(named({ charged: true }, "Gun")).toEqual([])
+    expect(named({ stationary: true }, "Gun")).toEqual(["Dug In"])
+  })
+
   it("applies a core ability a rule granted", () => {
     const u = unit({ rules: ["lance"] })
     const charged = row(u, opts({ flags: { charged: true } }), rules, "Blade")

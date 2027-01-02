@@ -377,6 +377,21 @@ describe("Orks", () => {
   })
 })
 
+describe("Bully Boyz", () => {
+  it("Displays of Savagery: Sustained Hits 1 in melee for a Nobz unit and its leader, charge or not", () => {
+    const nobz = unit("nobz", { grp: "A", role: "Bodyguard", rules: ["displays-of-savagery"] })
+    const warboss = unit("warboss", { grp: "A", role: "Leader", models: 1 })
+    const boyz = unit("boyz")
+    const all = [nobz, warboss, boyz]
+    for (const charged of [true, false]) {
+      expect(row(nobz, all, opts({ charged }), "Blade").susExtra ?? 0).toBeGreaterThan(0)
+      expect(row(warboss, all, opts({ charged }), "Blade").susExtra ?? 0).toBeGreaterThan(0)
+    }
+    expect(row(nobz, all, opts(), "Gun").susExtra ?? 0).toBe(0)
+    expect(row(boyz, all, opts(), "Blade").susExtra ?? 0).toBe(0)
+  })
+})
+
 describe("half range, set in the modifier bar", () => {
   // Bladestorm, as the live library has it (drafted through save_rule)
   const bladestorm: Rule = {

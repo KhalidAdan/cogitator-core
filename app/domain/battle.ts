@@ -14,11 +14,12 @@
  * the wounded model first, Characters last, unless Precision picks one out;
  * mortal wounds after the rest.
  */
-import { type Armed, type AttackPlan, damageOn, explain, planAttack, rerollBelow, rollDice, type Roller, saveTest, scoreWeapon } from "./attack"
+import { type Armed, type AttackPlan, damageOn, explain, planAttack, rerollBelow, rollDice, type Roller, saveTest, scoreWeapon, situationOf } from "./attack"
 import { armedWeapons, attackUnit, combineUnits, effectiveRules, type EffectiveRule, type EngineContext, HALF_RANGE, MOD0, ruleKey } from "./engine"
+import { ABILITY_WAITS, CLAUSE, clause, type ClauseCtx, isWhen } from "./fx"
 import { availableMarks, availableOrders, type OrderInfo, situations } from "./ledger"
 import { defaultOpts } from "./options"
-import type { Mod, Opts, Reroll, Rule, RuleBook, Target, Unit, Weapon } from "./schema"
+import type { Fx, Mod, Opts, Reroll, Rule, RuleBook, Target, Unit, Weapon } from "./schema"
 import { type Spread, spreadFrom } from "./spread"
 
 // ---------- the two sides ----------
@@ -39,12 +40,19 @@ export interface Fighter {
   readonly units: ReadonlyArray<Unit>
   readonly rules: RuleBook
   readonly lost: Casualties
+  /** Orks: the Waaagh! has been called, or something else has riled this unit up. Nothing to a unit that can't be. */
+  readonly riled: boolean
 }
 
 /** A unit of a list as a fighter. `unit` may be one datasheet or an attached unit (`attackerList`). */
-export function fighter(unit: Unit, list: { readonly units: ReadonlyArray<Unit>; readonly rules: RuleBook }, lost: Casualties = {}): Fighter {
+export function fighter(
+  unit: Unit,
+  list: { readonly units: ReadonlyArray<Unit>; readonly rules: RuleBook },
+  lost: Casualties = {},
+  riled = false
+): Fighter {
   const members = unit.combined ? list.units.filter((u) => unit.members?.includes(u.id)) : [unit]
-  return { nm: unit.nm, members, units: list.units, rules: list.rules, lost }
+  return { nm: unit.nm, members, units: list.units, rules: list.rules, lost, riled }
 }
 
 /** Models of a datasheet still standing. */
@@ -108,8 +116,16 @@ const feelNoPain = (u: Unit, rules: RuleBook) =>
 /** Every model left has Stealth, so the unit is always in cover against ranged attacks (24.33). */
 const hasStealth = (f: Fighter) => alive(f).length > 0 && alive(f).every((u) => ruleNames(u, f.rules).some((nm) => /^stealth$/i.test(nm)))
 
+/** The switch the library's rules wait for when they need a unit riled up (Even More Dakka). */
+const RILED_UP = "riledUp"
+/** The invulnerable save a riled up unit has. */
+const RILED_SAVE = 5
+/** Only units with the Waaagh! ability can be riled up. Rosters often print it without its text, so it goes by name. */
+export const canBeRiled = (f: Pick<Fighter, "members" | "rules">) => f.members.some((u) => ruleNames(u, f.rules).some((nm) => /^waaagh!?$/i.test(nm)))
+
 /** What a fighter takes wounds with, Characters last. A datasheet whose profile the roster didn't have isn't here. */
 export function bodiesOf(f: Fighter, action: Action, guard: Settings["guard"] = SETTINGS.guard): Array<Body> {
+  const given = better(guard.inv, f.riled && canBeRiled(f) ? RILED_SAVE : 0)
   return f.members
     .flatMap((u): Array<Body> => {
       const s = u.stats
@@ -121,7 +137,7 @@ export function bodiesOf(f: Fighter, action: Action, guard: Settings["guard"] = 
           character: isCharacter(u),
           T: s.T,
           Sv: s.Sv,
-          inv: better(s.invRangedOnly && action !== "shoot" ? 0 : (s.inv ?? 0), guard.inv),
+          inv: better(s.invRangedOnly && action !== "shoot" ? 0 : (s.inv ?? 0), given),
           W: s.W,
           fnp: better(feelNoPain(u, f.rules), guard.fnp),
           dr: guard.dr,
@@ -234,7 +250,12 @@ export interface Ready {
 const optsFor = (a: Attack, target: Target): Opts => ({
   ...defaultOpts(),
   phase: phaseOf(a.action),
-  flags: { ...a.settings.flags, charged: a.action === "charge", char: /CHARACTER/.test(target.kw) },
+  flags: {
+    ...a.settings.flags,
+    ...(canBeRiled(a.by) ? { [RILED_UP]: a.by.riled } : {}),
+    charged: a.action === "charge",
+    char: /CHARACTER/.test(target.kw)
+  },
   off: a.settings.off,
   mods: { all: a.settings.mod }
 })
@@ -313,9 +334,16 @@ export interface Switch {
   readonly hint: string
 }
 
-/** What changes this attack: the rules counted in it, and the situations, marks and Orders worth asking about. */
+/** A rule that reaches the attacker. */
+export interface Reaching extends EffectiveRule {
+  readonly key: string
+  /** Set when it changes nothing in this attack: the switches it waits for, by key, if that's why. */
+  readonly idle?: ReadonlyArray<string>
+}
+
+/** What changes this attack: the rules that reach it, and the situations, marks and Orders worth asking about. */
 export interface Choices {
-  readonly rules: ReadonlyArray<EffectiveRule & { readonly key: string }>
+  readonly rules: ReadonlyArray<Reaching>
   readonly switches: ReadonlyArray<Switch>
   readonly orders: ReadonlyArray<OrderInfo>
   /** Something here works within half range. */
@@ -324,6 +352,26 @@ export interface Choices {
   readonly precision: ReadonlyArray<Body>
   /** Rules that read like they change damage and aren't modelled. */
   readonly missing: ReadonlyArray<Rule>
+}
+
+/** What a clause still needs before it changes an attack: the switches it waits for. Null when it changes it already. */
+function needs(e: Fx, c: ClauseCtx): ReadonlyArray<string> | null {
+  const off = (k: string | undefined) => !!k && !c.flags[k]
+  const does = (Object.keys(e) as Array<keyof Fx>).filter((k) => e[k] && CLAUSE[k] && !isWhen(CLAUSE[k]))
+  // Lance without a charge is an ability the weapon has and can't use
+  const abilities = does.every((k) => k === "grant") ? Object.keys(e.grant ?? {}) : []
+  const dormant = abilities.length > 0 && abilities.every((k) => off(ABILITY_WAITS[k]))
+  const keys = [...(e.when && off(e.when) ? [e.when] : []), ...(dormant ? abilities.map((k) => ABILITY_WAITS[k]) : [])]
+  return !keys.length && clause(e).reaches(c) ? null : keys
+}
+
+/** Why a rule changes nothing in this attack, as `Reaching.idle`. Switched off by the players doesn't count as a reason. */
+function idleIn(r: Ready, x: EffectiveRule, armed: ReadonlyArray<Armed>): ReadonlyArray<string> | undefined {
+  if (x.r.cond && !r.opts.flags[x.r.cond] && !armed.some((a) => a.flags[x.r.cond!])) return [x.r.cond]
+  const phase = phaseOf(r.attack.action)
+  const mine = armed.filter((a) => a.rules.some((y) => y.id === x.id && y.owner === x.owner))
+  const waiting = (x.r.fx ?? []).filter((e) => !e.phase || e.phase === phase).flatMap((e) => mine.map((a) => needs(e, situationOf(a, r.target, r.opts))))
+  return waiting.includes(null) ? undefined : [...new Set(waiting.flatMap((w) => w ?? []))]
 }
 
 export function choices(r: Ready): Choices {
@@ -353,10 +401,16 @@ export function choices(r: Ready): Choices {
   // the action and the target's own keywords settle these two
   waits.delete("charged")
   waits.delete("char")
+  // and the unit's own side says whether it's riled up
+  if (canBeRiled(by)) waits.delete(RILED_UP)
+
+  // every weapon they could use, with nothing switched off, to see which rules would change something
+  const units = members.map((u) => ({ ...u, w: arms.filter((x) => x.owner === u.id).map((x) => x.w) }))
+  const armed = armedWeapons(combineUnits("battle", units), { ...r.opts, off: {} }, { rules: by.rules, units })
 
   const mine = [...situations(by.units, by.rules), ...marks]
   return {
-    rules: reach.filter(({ r }) => r.fx?.length && !r.mark).map((e) => ({ ...e, key: ruleKey(e.owner, e.id) })),
+    rules: reach.filter(({ r }) => r.fx?.length && !r.mark).map((e) => ({ ...e, key: ruleKey(e.owner, e.id), idle: idleIn(r, e, armed) })),
     switches: mine.filter((s, i) => waits.has(s.key) && mine.findIndex((x) => x.key === s.key) === i).map(({ key, label, hint }) => ({ key, label, hint })),
     orders: availableOrders(by.units, by.rules),
     half: waits.has(HALF_RANGE) || (phase === "ranged" && (!!a.settings.mod.rf || arms.some((x) => x.w.kw.melta || x.w.kw.rf))),

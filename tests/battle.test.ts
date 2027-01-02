@@ -8,12 +8,14 @@ import { describe, expect, it } from "vitest"
 import { LIBRARY_RULES } from "~/.server/seed/library"
 import { seedData } from "~/.server/seed/Seed"
 import { parseRosterSync } from "~/.server/importer/roster"
+import { planAttack } from "~/domain/attack"
 import {
   type Action,
   type Attack,
   type Battle,
   battleRoller,
   bodiesOf,
+  canBeRiled,
   carried,
   choices,
   defences,
@@ -28,6 +30,7 @@ import {
   seededDie,
   type Settings,
   SETTINGS,
+  theirReply,
   useWeapon
 } from "~/domain/battle"
 import { leftOf } from "~/domain/clear"
@@ -199,6 +202,37 @@ describe("who takes the wounds", () => {
   })
 })
 
+describe("a Waaagh!", () => {
+  const rules = { waaagh: rule({ nm: "Waaagh!", txt: "(no text in the roster file)" }) }
+  const mob = (riled: boolean, ids = ["waaagh"]): Fighter => ({
+    ...side(
+      [
+        unit("boss", { kw: ["INFANTRY", "CHARACTER"], rules: ids, stats: stats({ inv: 4, W: 6 }) }),
+        unit("nobz", { models: 10, rules: ids, stats: stats({ T: 5, Sv: 4, W: 3 }) })
+      ],
+      rules
+    ),
+    riled
+  })
+  const saves = (f: Fighter, inv = 0) => bodiesOf(f, "fight", { ...SETTINGS.guard, inv }).map((b) => [b.id, b.inv])
+
+  it("gives the whole unit a 5+ invulnerable save, or the better one it has", () => {
+    expect(saves(mob(false))).toEqual([["nobz", 0], ["boss", 4]])
+    expect(saves(mob(true))).toEqual([["nobz", 5], ["boss", 4]])
+    expect(saves(mob(true), 6)).toEqual([["nobz", 5], ["boss", 4]])
+    // Sv4+ against AP3 would leave nothing to roll
+    const by = side([unit("a", { w: [weapon({ AP: 3 })] })])
+    expect(fight(by, mob(true), [6, 6, 5]).weapons[0].saves).toMatchObject([{ body: "nobz", need: 5, inv: true, dice: [{ v: 5, ok: true }] }])
+  })
+
+  it("does nothing for a unit without the ability, and lasts into its reply", () => {
+    expect([canBeRiled(mob(true)), canBeRiled(mob(true, []))]).toEqual([true, false])
+    expect(saves(mob(true, []))).toEqual([["nobz", 0], ["boss", 4]])
+    const b: Battle = { you: side([unit("a", { w: [weapon()] })]), foe: mob(true), action: "charge", yours: SETTINGS, theirs: SETTINGS, fightBack: true }
+    expect(theirReply(b)?.by.riled).toBe(true)
+  })
+})
+
 describe("the attacker", () => {
   const squad = (w: Array<Weapon>, models = 5) => ({ models, w })
 
@@ -250,6 +284,41 @@ describe("the attacker", () => {
     const by = side([unit("a", { rules: ["a", "b"], w: [weapon(), weapon({ t: "r" })] })], rules)
     const asks = (action: Action) => choices(ready({ by, on: side([unit("b")]), action, settings: SETTINGS })!).switches.map((s) => s.key)
     expect([asks("charge"), asks("shoot")]).toEqual([["hunted"], ["shattered"]])
+  })
+
+  it("says which rules change nothing in this attack, and what they wait for", () => {
+    const rules = {
+      brawl: rule({ nm: "Might Is Right", dmg: true, cond: "charged", fx: [{ phase: "melee", a: 3 }] }),
+      khan: rule({ nm: "For the Khan!", dmg: true, fx: [{ phase: "melee", grant: { lance: 1 } }] }),
+      both: rule({ nm: "Lance and more", dmg: true, fx: [{ phase: "melee", grant: { lance: 1, lethal: 1 } }] }),
+      hunter: rule({ nm: "Trophy Taker", dmg: true, fx: [{ when: "char", rrHit: "ones" }] }),
+      tanks: rule({ nm: "Tank Hunters", dmg: true, fx: [{ vs: { only: ["VEHICLE"] }, hit: 1 }] }),
+      always: rule({ nm: "Bladeguard", dmg: true, fx: [{ phase: "melee", hit: 1 }] })
+    }
+    const by = side([unit("a", { rules: Object.keys(rules), w: [weapon()] })], rules)
+    const plain = side([unit("b")])
+    const idle = (action: Action, on = plain, off: Settings["off"] = {}) =>
+      Object.fromEntries(choices(ready({ by, on, action, settings: { ...SETTINGS, off } })!).rules.flatMap((x) => (x.idle ? [[x.id, x.idle]] : [])))
+    expect(idle("fight")).toEqual({ brawl: ["charged"], khan: ["charged"], hunter: ["char"], tanks: [] })
+    expect(idle("charge")).toEqual({ hunter: ["char"], tanks: [] })
+    expect(idle("charge", side([unit("b", { kw: ["VEHICLE", "CHARACTER"] })]))).toEqual({})
+    // one the players switched off can be switched on again
+    expect(idle("charge", plain, { "a:brawl": true, "a:always": true })).toEqual({ hunter: ["char"], tanks: [] })
+  })
+
+  it("is riled up by a Waaagh!, which its own rules can wait for", () => {
+    const rules = {
+      waaagh: rule({ nm: "Waaagh!", txt: "(no text in the roster file)" }),
+      dakka: rule({ nm: "Even More Dakka", dmg: true, cond: "riledUp", condNm: "Riled up", fx: [{ phase: "ranged", a: 1 }] })
+    }
+    const mek = (ids: Array<string>, riled: boolean): Fighter => ({ ...side([unit("mek", { rules: ids, w: [weapon({ t: "r" })] })], rules), riled })
+    const shoot = (by: Fighter) => ready({ by, on: side([unit("b")]), action: "shoot", settings: SETTINGS })!
+    const attacks = (by: Fighter) => rollAttack(shoot(by), seededDie(1)).weapons[0].attacks
+    expect([attacks(mek(["waaagh", "dakka"], false)), attacks(mek(["waaagh", "dakka"], true))]).toEqual([1, 2])
+    expect(choices(shoot(mek(["waaagh", "dakka"], false))).rules[0].idle).toEqual(["riledUp"])
+    // its side has the switch, so it isn't asked again here
+    expect(choices(shoot(mek(["waaagh", "dakka"], false))).switches).toEqual([])
+    expect(choices(shoot(mek(["dakka"], false))).switches.map((s) => s.key)).toEqual(["riledUp"])
   })
 
   it("rolls for its own Hazardous weapons", () => {
@@ -310,6 +379,28 @@ describe("against the exact odds", () => {
       }
     }
     expect(pairs).toBeGreaterThan(100)
+  })
+
+  it("never calls a rule idle that an attack's notes credit", () => {
+    let credited = 0
+    for (const [a, b] of [[marines, custodes], [custodes, marines]]) {
+      for (const by of fightersOf(a)) {
+        for (const on of fightersOf(b)) {
+          for (const action of ["charge", "fight", "shoot"] as const) {
+            const r = ready({ by, on, action, settings: SETTINGS })
+            if (!r) continue
+            const idle = new Set(choices(r).rules.flatMap((x) => (x.idle ? [x.r.nm] : [])))
+            for (const { a } of r.armed) {
+              for (const nm of planAttack(a, r.target, r.opts).profile.named) {
+                credited++
+                expect(idle.has(nm), `${nm}: ${by.nm} into ${on.nm}, ${action}`).toBe(false)
+              }
+            }
+          }
+        }
+      }
+    }
+    expect(credited).toBeGreaterThan(100)
   })
 
   it("falls as the clear matrix says it will", () => {

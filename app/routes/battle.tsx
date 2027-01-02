@@ -25,6 +25,7 @@ import {
   battleRoller,
   type BattleReport,
   bodiesOf,
+  canBeRiled,
   type Casualties,
   choices,
   defences,
@@ -173,8 +174,15 @@ export default function BattlePage({ loaderData }: Route.ComponentProps) {
   const yourLosses = losses[yourKey] ?? NONE
   const theirLosses = losses[theirKey] ?? NONE
 
-  const yourSide = useMemo(() => you && yourUnit && fighterOf(you, yourUnit, book, yourLosses), [you, yourUnit, book, yourLosses])
-  const theirSide = useMemo(() => foe && theirUnit && fighterOf(foe, theirUnit, book, theirLosses), [foe, theirUnit, book, theirLosses])
+  // a Waaagh! riles up the whole army, so it's set for the side and stays on when you pick another of its units
+  const [riled, setRiled] = useState<Readonly<Record<string, boolean>>>({})
+  const [yourRiled, theirRiled] = [!!riled[yourKey], !!riled[theirKey]]
+
+  const yourSide = useMemo(() => you && yourUnit && fighterOf(you, yourUnit, book, yourLosses, yourRiled), [you, yourUnit, book, yourLosses, yourRiled])
+  const theirSide = useMemo(
+    () => foe && theirUnit && fighterOf(foe, theirUnit, book, theirLosses, theirRiled),
+    [foe, theirUnit, book, theirLosses, theirRiled]
+  )
 
   // what's set belongs to one unit attacking another, so it's still there after swapping sides or trying another unit
   const [settings, setSettings] = useState<Readonly<Record<string, Settings>>>({})
@@ -230,7 +238,10 @@ export default function BattlePage({ loaderData }: Route.ComponentProps) {
   }, [times])
 
   const swap = () => {
-    if (mirror) keepLosses({ you: theirLosses, foe: yourLosses })
+    if (mirror) {
+      keepLosses({ you: theirLosses, foe: yourLosses })
+      setRiled({ you: theirRiled, foe: yourRiled })
+    }
     go({ you: foe?.id, unit: theirUnit?.id, foe: you?.id, target: yourUnit?.id })
   }
 
@@ -264,6 +275,7 @@ export default function BattlePage({ loaderData }: Route.ComponentProps) {
           onList={(id) => go({ you: id, unit: undefined })}
           onUnit={(id) => go({ unit: id })}
           onLoss={(id, l) => keepLosses({ ...losses, [yourKey]: { ...yourLosses, [id]: l } })}
+          onRiled={(on) => setRiled({ ...riled, [yourKey]: on })}
         />
         <button type="button" className="btn bt-swap" onClick={swap} disabled={!foe}>
           Swap sides
@@ -281,6 +293,7 @@ export default function BattlePage({ loaderData }: Route.ComponentProps) {
           onList={(id) => go({ foe: id, target: undefined })}
           onUnit={(id) => go({ target: id })}
           onLoss={(id, l) => keepLosses({ ...losses, [theirKey]: { ...theirLosses, [id]: l } })}
+          onRiled={(on) => setRiled({ ...riled, [theirKey]: on })}
         />
       </div>
 
@@ -362,7 +375,8 @@ export default function BattlePage({ loaderData }: Route.ComponentProps) {
   )
 }
 
-const fighterOf = (l: SideList, u: Unit, book: RuleBook, lost: Casualties): Fighter => fighter(u, { units: l.units, rules: listRuleBook(book, l.rules) }, lost)
+const fighterOf = (l: SideList, u: Unit, book: RuleBook, lost: Casualties, riled: boolean): Fighter =>
+  fighter(u, { units: l.units, rules: listRuleBook(book, l.rules) }, lost, riled)
 
 /** Why there's nothing to roll, if there isn't. */
 function whyNot(b: Battle, r: Ready | null): string | null {
@@ -396,7 +410,8 @@ function Side({
   losses,
   onList,
   onUnit,
-  onLoss
+  onLoss,
+  onRiled
 }: {
   title: string
   lists: ReadonlyArray<{ readonly id: string; readonly name: string }>
@@ -410,6 +425,7 @@ function Side({
   onList: (id: string) => void
   onUnit: (id: string) => void
   onLoss: (id: string, l: Loss) => void
+  onRiled: (on: boolean) => void
 }) {
   // the list just chosen, while it loads
   const coming = useNavigation().location?.search
@@ -446,6 +462,11 @@ function Side({
       {f?.members.map((u) => (
         <Part key={u.id} u={u} body={bodies.find((b) => b.id === u.id)} left={standing(u, f.lost)} loss={f.lost[u.id] ?? UNHURT} onLoss={(l) => onLoss(u.id, l)} />
       ))}
+      {f && canBeRiled(f) ? (
+        <Check on={f.riled} onChange={onRiled} hint="Riled up: a 5+ invulnerable save, and any of its rules that need it.">
+          Waaagh!
+        </Check>
+      ) : null}
     </section>
   )
 }
@@ -541,8 +562,13 @@ function AttackOptions({ title, r, settings, onChange }: { title: string; r: Rea
   const setMod = (over: Partial<Mod>) => set({ mod: { ...mod, ...over } })
 
   // a rule's summary names what it waits for by key: “char” is “target is a Character unit” to the players
-  const labels = new Map([...CONDITIONS.map(([key, label]) => [key, label] as const), ...c.switches.map((s) => [s.key, s.label] as const)])
+  const labels = new Map([
+    ...CONDITIONS.map(([key, label]) => [key, label] as const),
+    ...c.rules.flatMap(({ r }) => (r.cond && r.condNm ? [[r.cond, r.condNm] as const] : [])),
+    ...c.switches.map((s) => [s.key, s.label] as const)
+  ])
   const says = (txt: string) => txt.replace(/“([^”]+)”/g, (all, key: string) => labels.get(key)?.replace(/^./, (x) => x.toLowerCase()) ?? all)
+  const why = (idle: ReadonlyArray<string>) => `. Not counted here${idle.length ? `: it needs ${idle.map((k) => `“${labels.get(k) ?? k}”`).join(" or ")}` : ""}.`
 
   const using = r.arms.filter((a) => a.use).map((a) => `${a.w.nm}${a.use > 1 ? ` ×${a.use}` : ""}`)
   const extras = [
@@ -588,7 +614,13 @@ function AttackOptions({ title, r, settings, onChange }: { title: string; r: Rea
           <h3>Rules counted</h3>
           {c.rules.length ? null : <p className="hint">None that change this attack.</p>}
           {c.rules.map((x) => (
-            <Check key={x.key} on={!settings.off[x.key]} onChange={(v) => set({ off: { ...settings.off, [x.key]: !v } })} hint={says(describeRule(x.r))}>
+            <Check
+              key={x.key}
+              on={!x.idle && !settings.off[x.key]}
+              disabled={!!x.idle}
+              onChange={(v) => set({ off: { ...settings.off, [x.key]: !v } })}
+              hint={says(describeRule(x.r)) + (x.idle ? why(x.idle) : "")}
+            >
               {x.r.nm}
             </Check>
           ))}
@@ -714,10 +746,22 @@ function ArmRow({ a, onUse }: { a: Arm; onUse: (n: number) => void }) {
   )
 }
 
-function Check({ on, onChange, hint, children }: { on: boolean; onChange: (v: boolean) => void; hint?: string; children: React.ReactNode }) {
+function Check({
+  on,
+  onChange,
+  hint,
+  disabled,
+  children
+}: {
+  on: boolean
+  onChange: (v: boolean) => void
+  hint?: string
+  disabled?: boolean
+  children: React.ReactNode
+}) {
   return (
-    <label className="tog">
-      <input type="checkbox" checked={on} onChange={(e) => onChange(e.target.checked)} />
+    <label className={"tog" + (disabled ? " idle" : "")}>
+      <input type="checkbox" checked={on} disabled={disabled} onChange={(e) => onChange(e.target.checked)} />
       <span>
         {children}
         {hint ? <small>{hint}</small> : null}

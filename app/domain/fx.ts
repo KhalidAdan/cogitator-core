@@ -151,6 +151,9 @@ const keywords = (v: KwCond, only: (k: string) => string, not: (k: string) => st
 const number = (min: number, max: number): FieldInput => ({ kind: "number", min, max })
 const REROLLS: FieldInput = { kind: "choice", options: [["ones", "rolls of 1"], ["all", "any failed roll"]] }
 
+/** Abilities that do nothing until a switch is on, and which one (attack.ts has what they do then). */
+export const ABILITY_WAITS: Readonly<Record<string, string>> = { lance: "charged", heavy: "stationary" }
+
 /** The vocabulary, in the order the editor's help and a clause's description list it. */
 export const CLAUSE: { readonly [K in keyof Fx]-?: When<NonNullable<Fx[K]>> | Does<NonNullable<Fx[K]>> } = {
   // ---------- when ----------
@@ -318,8 +321,8 @@ export const CLAUSE: { readonly [K in keyof Fx]-?: When<NonNullable<Fx[K]>> | Do
         else if (!p.kw[k]) p.kw[k] = n
       }
     },
-    // Ignores Cover only does something when the target is in cover
-    credit: (v, c) => c.cover || Object.keys(v).some((k) => k !== "ic"),
+    // Ignores Cover only does something when the target is in cover, Lance after a charge, Heavy standing still
+    credit: (v, c) => Object.keys(v).some((k) => (k === "ic" ? c.cover : !ABILITY_WAITS[k] || !!c.flags[ABILITY_WAITS[k]])),
     says: (v) => Object.entries(v).map(([k, n]) => granted(k, n)),
     // every ability the editor's checkboxes offer, so the help never lists fewer than a rule can grant
     help: [

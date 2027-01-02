@@ -1259,6 +1259,9 @@
   ],
   "brute bosses": [
    "ard-as-nails"
+  ],
+  "bully boyz": [
+   "displays-of-savagery"
   ]
  },
  "detachmentUnitGrants": {
@@ -1276,6 +1279,16 @@
    {
     "name": "boyz",
     "rule": "mob-handed-brutality-boyz"
+   }
+  ],
+  "displays-of-savagery": [
+   {
+    "name": "nobz",
+    "rule": "displays-of-savagery"
+   },
+   {
+    "name": "meganobz",
+    "rule": "displays-of-savagery"
    }
   ]
  },

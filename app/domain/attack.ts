@@ -173,19 +173,15 @@ export interface AttackPlan {
   readonly profile: Profile
 }
 
+/** What a rule's clauses are checked against when this weapon attacks this target. */
+export function situationOf({ w, md, flags, attackerKw, name }: Armed, tgt: Target, opts: Opts): ClauseCtx {
+  return { ranged: w.t === "r", flags, targetKw: targetKeywords(tgt, opts), attackerKw, weaponName: name, weaponKw: w.kw ?? {}, cover: md.cover }
+}
+
 export function planAttack(a: Armed, tgt: Target, opts: Opts): AttackPlan {
   const { w, md } = a
-  const ranged = w.t === "r"
-  const targetKw = targetKeywords(tgt, opts)
-  const c: ClauseCtx = {
-    ranged,
-    flags: a.flags,
-    targetKw,
-    attackerKw: a.attackerKw,
-    weaponName: a.name,
-    weaponKw: w.kw ?? {},
-    cover: md.cover
-  }
+  const c = situationOf(a, tgt, opts)
+  const { ranged, targetKw } = c
   const p = resolve(abilitiesAgainst(w, targetKw), md, a.rules, c)
   return {
     volley: volleyOf(w, p, tgt, ranged, md.half),

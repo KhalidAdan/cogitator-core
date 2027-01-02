@@ -19,7 +19,7 @@ import { Targets } from "../repos/Targets"
 import { LIBRARY_RULES } from "./library"
 import raw from "./poc-seed.json"
 
-const VERSION = 16
+const VERSION = 17
 
 /**
  * Benchmark targets added after the Culling Cogitator's 19, which the calibration is measured against. Each goes into
@@ -97,7 +97,8 @@ export const RULE_REVIEWS: ReadonlyArray<{ readonly since: number; readonly ids:
  * import would today. Nothing else on the list changes, so hand edits stay.
  */
 export const ADDED_DETACHMENTS: ReadonlyArray<{ readonly since: number; readonly detachments: ReadonlyArray<string> }> = [
-  { since: 13, detachments: ["green tide", "kult of speed", "brute bosses"] }
+  { since: 13, detachments: ["green tide", "kult of speed", "brute bosses"] },
+  { since: 17, detachments: ["bully boyz"] }
 ]
 
 /** Lists that used to ship with the app and are removed from existing databases on upgrade. */

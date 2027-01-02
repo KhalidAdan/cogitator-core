@@ -266,6 +266,7 @@ table.odds{width:100%; border-collapse:collapse; font-size:14px}
 .bt-part input,.bt-arm input{flex:none; box-sizing:border-box; width:56px; padding:6px 8px; border:1px solid var(--edge); background:var(--bg); font:500 15px/1.3 var(--mono); text-align:right}
 .bt-do{margin-top:20px; border-top:1px solid var(--line)}
 .bt-do > .tog{padding:0}
+.tog.idle{color:var(--soft); cursor:default}
 .bt-do .assume summary b{color:var(--ink); font-weight:600}
 .bt-do .assume summary .pill{margin-left:4px}
 .bt-do .assume .field select{min-width:0}
